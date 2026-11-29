@@ -1,0 +1,2737 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ยุทธนาวีกลางทะเล · ต้นแบบ</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;600;700&display=swap">
+<style>
+:root{
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+  /* โหมดสว่าง: แผนที่เดินเรือยามกลางวัน */
+  --bg:#dbe8f3; --sea1:#cfe3f2; --sea2:#a9c8df;
+  --grid:rgba(20,70,110,.16); --label:rgba(16,50,80,.62);
+  --ink:#10243a; --dim:#4b657d;
+  --panel:#f5f9fc; --panel2:#e4eef6; --line:#b5cbdd; --hud:rgba(245,249,252,.9);
+  --ally:#0b8f84; --enemy:#d3352b;
+  --accent:#f2b134; --accent-ink:#1a1200; --mark:#a85f00;
+  --splash:#0d4f8a; --outline:#0a1f33; --wake:rgba(255,255,255,.9);
+  --ok:#1e8e3e; --warn:#b36b00; --bad:#c62828;
+  --tracerA:#8a5a00; --tracerE:#b3261e;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#06121f; --sea1:#0d2b46; --sea2:#06172a;
+    --grid:rgba(140,190,230,.12); --label:rgba(165,205,238,.5);
+    --ink:#e6f1fb; --dim:#8fa9c0;
+    --panel:#0d1c2c; --panel2:#15293f; --line:#25445f; --hud:rgba(13,28,44,.86);
+    --ally:#4fd1c5; --enemy:#ff6b5e;
+    --accent:#ffd166; --accent-ink:#1a1200; --mark:#ffd166;
+    --splash:#e8f6ff; --outline:#04101c; --wake:rgba(200,230,255,.55);
+    --ok:#6fdc8c; --warn:#ffb347; --bad:#ff5c5c;
+    --tracerA:#ffe08a; --tracerE:#ff9b8f;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#06121f; --sea1:#0d2b46; --sea2:#06172a;
+  --grid:rgba(140,190,230,.12); --label:rgba(165,205,238,.5);
+  --ink:#e6f1fb; --dim:#8fa9c0;
+  --panel:#0d1c2c; --panel2:#15293f; --line:#25445f; --hud:rgba(13,28,44,.86);
+  --ally:#4fd1c5; --enemy:#ff6b5e;
+  --accent:#ffd166; --accent-ink:#1a1200; --mark:#ffd166;
+  --splash:#e8f6ff; --outline:#04101c; --wake:rgba(200,230,255,.55);
+  --ok:#6fdc8c; --warn:#ffb347; --bad:#ff5c5c;
+  --tracerA:#ffe08a; --tracerE:#ff9b8f;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px);}
+html,body{height:100%;margin:0;}
+body{
+  background:var(--bg);color:var(--ink);
+  font-family:'Chakra Petch','Noto Sans Thai',system-ui,-apple-system,'Segoe UI',sans-serif;
+  overflow:hidden;overscroll-behavior:none;
+  -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;
+}
+#app{height:100%;display:flex;flex-direction:column;position:relative;}
+#stage{flex:1;min-height:0;position:relative;overflow:hidden;}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;}
+
+button{
+  font:inherit;font-size:13px;font-weight:600;color:var(--ink);
+  background:var(--panel2);border:1px solid var(--line);border-radius:10px;
+  height:36px;min-width:36px;padding:0 8px;cursor:pointer;touch-action:manipulation;
+}
+button:active{transform:scale(.97);}
+button:disabled{opacity:.42;cursor:default;transform:none;}
+button.on{background:var(--accent);color:var(--accent-ink);border-color:transparent;}
+button:focus-visible{outline:2px solid var(--mark);outline-offset:2px;}
+
+#hud{position:absolute;top:8px;left:8px;right:8px;display:flex;gap:8px;align-items:center;justify-content:space-between;pointer-events:none;}
+#hud>*{pointer-events:auto;}
+#clock{background:var(--hud);border:1px solid var(--line);border-radius:10px;height:34px;min-width:46px;padding:0 8px;display:flex;align-items:center;justify-content:center;font-weight:700;font-variant-numeric:tabular-nums;font-size:14px;}
+.grp{display:flex;gap:2px;background:var(--hud);border:1px solid var(--line);border-radius:12px;padding:2px;}
+.grp button{height:30px;min-width:28px;border-radius:9px;background:transparent;border-color:transparent;padding:0 4px;}
+.grp button.on{background:var(--accent);}
+
+#log{position:absolute;left:8px;top:52px;right:70px;display:flex;flex-direction:column;gap:3px;pointer-events:none;}
+#log div{align-self:flex-start;max-width:100%;font-size:12px;line-height:1.3;padding:3px 8px;border-radius:7px;background:var(--hud);border:1px solid var(--line);}
+#log .rep{border-left:3px solid var(--mark);}
+#log .good{border-left:3px solid var(--ok);}
+#log .bad{border-left:3px solid var(--bad);}
+#log .sunk{border-left:3px solid var(--bad);font-weight:700;}
+#toast{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:7px 14px;border-radius:999px;font-size:13px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap;max-width:92%;overflow:hidden;text-overflow:ellipsis;}
+#toast.show{opacity:.96;}
+
+#panel{flex:none;background:var(--panel);border-top:1px solid var(--line);padding:8px 10px 8px;display:flex;flex-direction:column;gap:7px;}
+#tabs{display:flex;flex-direction:column;gap:4px;}
+.trow{display:flex;gap:4px;}
+#panel.spec .tab.fri{border-top:2px solid var(--ally);}
+#panel.spec .tab.foe{border-top:2px solid var(--enemy);}
+#ctlSpec{display:none;flex-direction:column;gap:6px;}
+#panel.spec #ctlSpec{display:flex;}
+#panel.spec .pgsw,#panel.spec #ctlShip,#panel.spec #ctlFleet,#panel.spec #ctlSys,#panel.spec #ctlAir{display:none !important;}
+.tab{flex:1;min-width:0;height:38px;padding:4px 5px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:4px;text-align:left;border-radius:9px;position:relative;}
+.tab .tc{font-weight:700;font-size:10.5px;line-height:1;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.tab .tn{font-size:11px;font-weight:400;color:var(--dim);line-height:1;margin-left:6px;}
+.tab .top{display:flex;align-items:baseline;}
+.tab.sel{border-color:var(--mark);box-shadow:inset 0 0 0 1px var(--mark);}
+.tab.dead{opacity:.4;}
+.hpbar{display:block;width:100%;height:4px;border-radius:2px;background:var(--line);overflow:hidden;}
+.hpbar i{display:block;height:100%;width:100%;background:var(--ok);}
+#chips{display:flex;align-items:flex-start;gap:8px;min-height:34px;}
+#chipsText{flex:1;display:flex;flex-wrap:wrap;gap:4px 6px;font-size:12px;line-height:1.25;color:var(--dim);}
+#chipsText span{background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:2px 7px;color:var(--ink);white-space:nowrap;}
+#chipsText .ok{color:var(--ok);} #chipsText .warn{color:var(--warn);} #chipsText .bad{color:var(--bad);}
+#chipsText .hint{background:none;border:none;color:var(--dim);padding:2px 0;white-space:normal;}
+#fold{height:28px;min-width:30px;padding:0;font-size:11px;}
+#ctl{display:flex;flex-direction:column;gap:6px;}
+#ctlShip,#ctlFleet{display:flex;flex-direction:column;gap:6px;}
+#ctlFleet{display:none;}
+#ctlAir{display:none;flex-direction:column;gap:6px;}
+#panel.airpg #ctlShip,#panel.airpg #ctlSys,#panel.airpg #ctlFleet{display:none;}
+#panel.airpg #ctlAir{display:flex;}
+.pgsw [data-p="air"],.cvonly{display:none;}
+#panel.cvmode .pgsw [data-p="air"],#panel.cvmode .cvonly{display:block;}
+#airInfo{font-size:11.5px;color:var(--dim);line-height:1.4;}
+#ctlSys{display:none;flex-direction:column;gap:6px;}
+#panel.syspg #ctlShip{display:none;}
+#panel.syspg #ctlSys{display:flex;}
+#panel.fleetpg #ctlShip{display:none;}
+#panel.fleetpg #ctlFleet{display:flex;}
+.pgsw{display:flex;gap:6px;}
+.pgsw button{flex:1;height:28px;font-size:12px;}
+#fleetInfo{font-size:11.5px;color:var(--dim);line-height:1.35;}
+.fhelp{margin:0;font-size:10.5px;line-height:1.4;color:var(--dim);}
+#panel.min #ctl{display:none;}
+.row{display:flex;align-items:center;gap:8px;}
+.lbl{width:52px;flex:none;font-size:11px;color:var(--dim);line-height:1.1;}
+.seg{display:flex;gap:6px;flex:1;}
+.seg button{flex:1;padding:0 2px;}
+.act button{height:38px;}
+.seg button{height:33px;}
+#chipsText .br{flex-basis:100%;height:0;margin:0;padding:0;}
+.tab.alert::after{content:'';position:absolute;top:3px;right:3px;width:6px;height:6px;border-radius:50%;background:var(--bad);}
+.seg.sp button{font-size:11px;line-height:1.1;overflow:hidden;}
+#bRep{flex:1.5;font-size:12px;}
+#bFire{flex:1.1;font-size:16px;font-weight:700;position:relative;overflow:hidden;}
+#bFire::after{content:'';position:absolute;left:0;bottom:0;height:4px;width:var(--p,0%);background:var(--mark);}
+#bFire.ready{background:var(--accent);color:var(--accent-ink);border-color:transparent;}
+#bFire.ready::after{display:none;}
+#bAuto{flex:1;font-size:12px;}
+
+#overlay{position:absolute;inset:0;display:none;align-items:center;justify-content:center;padding:16px;background:rgba(5,14,24,.72);z-index:10;overflow:auto;}
+#overlay.show{display:flex;}
+#card{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:18px 18px 16px;max-width:400px;width:100%;max-height:100%;overflow:auto;box-shadow:0 12px 40px rgba(0,0,0,.35);}
+#card.wide{max-width:460px;}
+#card .modesw{display:flex;gap:8px;margin:0 0 2px;}
+#card .modesw button{flex:1;height:38px;font-size:13px;}
+#card .modesw+.modesw{margin-top:6px;}
+#card .mlab{font-size:11px;color:var(--dim);margin:9px 0 3px;}
+#card .en span.g{color:var(--ally);}
+#card h2{margin:12px 0 6px;font-size:14px;font-weight:700;display:flex;align-items:baseline;gap:6px;}
+#card h2 small{font-size:11px;font-weight:400;color:var(--dim);}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.sc{height:auto;text-align:left;padding:8px 9px;display:flex;flex-direction:column;gap:3px;font-weight:400;border-radius:11px;}
+.sc b{font-size:14px;font-weight:700;}
+.sc i{font-style:normal;font-size:10.5px;color:var(--dim);margin-left:6px;font-weight:400;}
+.sc span{font-size:11px;color:var(--ink);line-height:1.3;}
+.sc small{font-size:10.5px;color:var(--dim);line-height:1.35;}
+.sc.on{border-color:var(--mark);box-shadow:inset 0 0 0 2px var(--mark);background:var(--panel2);}
+#card .en{margin:12px 0 10px;font-size:12px;color:var(--dim);line-height:1.5;}
+#card .en span{color:var(--enemy);font-weight:600;}
+#card .btns+.btns{margin-top:8px;}
+#card h1{margin:0 0 2px;font-size:22px;line-height:1.2;font-weight:700;}
+#card .sub{margin:0 0 12px;font-size:12px;color:var(--dim);}
+#card ul{margin:0 0 14px;padding:0;list-style:none;display:flex;flex-direction:column;gap:9px;font-size:13.5px;line-height:1.45;}
+#card li{padding-left:12px;border-left:3px solid var(--mark);}
+#card b{font-weight:700;}
+#card .btns{display:flex;gap:8px;}
+#card .btns button{flex:1;height:44px;font-size:15px;}
+#card .stats{display:flex;gap:8px;margin:0 0 14px;}
+#card .stats div{flex:1;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px;font-size:12px;color:var(--dim);}
+#card .stats b{display:block;font-size:18px;color:var(--ink);margin-top:2px;}
+
+@media (prefers-reduced-motion: reduce){ #toast{transition:none;} button:active{transform:none;} }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="stage">
+    <canvas id="c"></canvas>
+    <div id="hud">
+      <div id="clock">00:00</div>
+      <div class="grp" id="tsgrp">
+        <button data-ts="0" aria-label="หยุดเกม">❚❚</button>
+        <button data-ts="1">1×</button>
+        <button data-ts="2">2×</button>
+        <button data-ts="4">4×</button>
+      </div>
+      <div class="grp">
+        <button id="zin" aria-label="ซูมเข้า">＋</button>
+        <button id="zout" aria-label="ซูมออก">－</button>
+        <button id="zfit" aria-label="ดูทั้งหมด">◎</button>
+        <button id="zfoc" aria-label="โฟกัสที่เป้าหมาย">⌖</button>
+        <button id="help" aria-label="วิธีเล่น">?</button>
+      </div>
+    </div>
+    <div id="log"></div>
+    <div id="toast"></div>
+  </div>
+
+  <div id="panel">
+    <div id="tabs"></div>
+    <div id="chips"><div id="chipsText"></div><button id="fold" aria-label="ย่อแผงควบคุม">▾</button></div>
+    <div id="ctl">
+      <div class="pgsw"><button data-p="ship" class="on">เรือ</button><button data-p="sys">ระบบ</button><button data-p="fleet">กองเรือ</button><button data-p="air">อากาศ</button></div>
+      <div id="ctlShip">
+      <div class="row"><span class="lbl">ความเร็ว</span>
+        <div class="seg" id="spd">
+          <button data-v="0">หยุด</button><button data-v="0.33">ช้า</button><button data-v="0.66">กลาง</button><button data-v="1">เต็ม</button>
+        </div>
+      </div>
+      <div class="row"><span class="lbl">ปรับจุดตก</span>
+        <div class="seg">
+          <button id="bFar">ไกล +</button><button id="bNear">ใกล้ −</button><button id="bL">◀ ซ้าย</button><button id="bR">ขวา ▶</button>
+        </div>
+      </div>
+      <div class="row act">
+        <button id="bRep">ปรับตามรายงาน</button>
+        <button id="bFire">ยิง!</button>
+        <button id="bAuto">ยิงอัตโนมัติ</button>
+      </div>
+      <div class="row"><span class="lbl">พิเศษ</span>
+        <div class="seg sp">
+          <button id="bTorp">ตอร์ปิโด</button><button id="bLaunch">ปล่อยเครื่อง</button><button id="bOrbit">บิน: ใกล้</button><button id="bAdj">ปรับอัตโนมัติ</button>
+        </div>
+      </div>
+      </div>
+      <div id="ctlSys">
+      <div class="row"><span class="lbl">กระสุน</span>
+        <div class="seg sp" id="am"><button data-a="AP">AP เจาะเกราะ</button><button data-a="HE">HE ก่อไฟ</button><button data-a="auto">เลือกให้เอง</button><button data-a="smoke">ปล่อยควัน</button></div>
+      </div>
+      <div class="row"><span class="lbl">แสงสว่าง</span>
+        <div class="seg sp"><button id="bStar">ลูกส่องสว่าง</button><button id="bLight">ไฟฉาย: ปิด</button></div>
+      </div>
+      <div class="row"><span class="lbl">กู้ภัย</span>
+        <div class="seg sp" id="dc">
+          <button data-m="auto">อัตโนมัติ</button><button data-m="fire">ดับไฟ</button><button data-m="flood">อุดน้ำ</button><button data-m="repair">ซ่อมระบบ</button>
+        </div>
+      </div>
+      </div>
+      <div id="ctlAir">
+        <div id="airInfo"></div>
+        <div class="row"><span class="lbl">โหมดฝูง</span>
+          <div class="seg sp" id="airMode"><button data-am="focus">เน้นเป้า</button><button data-am="mixed">ผสม</button><button data-am="free">อิสระ</button></div>
+        </div>
+        <div class="row"><span class="lbl">โจมตี</span>
+          <div class="seg sp"><button id="bTB">TB ตอร์ปิโดบิน</button><button id="bDB">DB ดิ่งพสุธา</button></div>
+        </div>
+        <div class="row"><span class="lbl">ป้องกัน</span>
+          <div class="seg sp"><button id="bCap">ขับไล่ CAP: ปิด</button><button id="bRecall">เรียกฝูงกลับ</button></div>
+        </div>
+        <p class="fhelp">เลือกเรือลำใดก็ได้แล้วแตะเรือศัตรูเพื่อเลือกเป้า จากนั้นกดปล่อยฝูง ฝูงบินบินไปโจมตีเอง แล้วกลับลงเรือบรรทุกเติมอาวุธ · TB: ตอร์ปิโดแรงแต่เป้าหันหลบได้ · DB: ทำให้ไฟไหม้ ป้อมพัง ระบบเสีย · FT: บินวนคุ้มกัน สกัดฝูงศัตรู · ถ้าเรือบรรทุกจมหรือดาดฟ้าไฟไหม้หนัก เครื่องที่บินอยู่ลงไม่ได้ · กลางคืนโจมตีทางอากาศได้เฉพาะเป้าที่ถูกส่องสว่าง</p>
+      </div>
+      <div id="ctlFleet">
+        <div id="fleetInfo"></div>
+        <div class="row"><span class="lbl">ขบวน</span>
+          <div class="seg sp"><button data-f="free">อิสระ</button><button data-f="line">หน้ากระดาน</button><button data-f="column">แถวเรียง</button><button data-f="screen">ล้อมกรอบ</button><button data-f="cvscreen" class="cvonly">ล้อม CV</button></div>
+        </div>
+        <div class="row"><span class="lbl">ท่าที AI</span>
+          <div class="seg sp"><button data-f="aggr">บุก</button><button data-f="norm">คุมระยะ</button><button data-f="retreat">ถอย</button></div>
+        </div>
+        <div class="row"><span class="lbl">ทั้งกอง</span>
+          <div class="seg sp"><button id="bFocus">ยิงเป้าเดียวกัน</button><button id="bPlaneAll">ปล่อยเครื่องบิน</button><button id="bTorpAll">ตอร์ปิโดพร้อมกัน</button></div>
+        </div>
+        <p class="fhelp">ผู้นำ = เรือที่เลือกอยู่ตอนกดสั่ง · ขบวน: สั่งแล่นเฉพาะผู้นำ ลำอื่นตามเอง ใช้ความเร็วของลำที่ช้าสุด · ท่าที: ลำอื่น AI คุมการแล่น/ตอร์ปิโด/ปรับยิง · สั่งเรือลำไหนเอง ลำนั้นออกจากขบวนทันที</p>
+      </div>
+      <div id="ctlSpec">
+        <div class="row"><span class="lbl">กล้อง</span>
+          <div class="seg sp"><button data-cam="all">เก็บทั้งสนาม</button><button data-cam="ship">ตามเรือที่เลือก</button><button data-cam="off">อิสระ</button></div>
+        </div>
+        <p class="fhelp">แตะเรือบนแผนที่หรือแท็บ (เขียว = ทีมเขียว แดง = ทีมแดง) เพื่อดูสถานะ · ปุ่มด้านบนปรับความเร็วเวลา · ลากหรือบีบนิ้วเพื่อเลื่อน/ซูมเอง กล้องจะเปลี่ยนเป็นอิสระ</p>
+      </div>
+    </div>
+  </div>
+
+  <div id="overlay"><div id="card"></div></div>
+</div>
+
+<script>
+(() => {
+'use strict';
+
+/* ───────── ค่าคงที่ ───────── */
+const DEG = Math.PI / 180, KN = 0.5144, DT = 0.1;
+const SEA = 1.8;   // ผืนน้ำเดินเร็วขึ้น 1.8 เท่า (เรือ+ตอร์ปิโด) ให้เกมไม่เนือย · กระสุนปืนยังเป็นความเร็วจริง
+const WORLD = { x: 16000, y: 16000 };          // ครึ่งหนึ่งของขนาดแผนที่ (เมตร)
+const SMIN = 0.004, SMAX = 1.5;                // px ต่อเมตร
+
+/* ───── คลังเรือ: ตัวเลขอิงของจริงคร่าวๆ แล้วปรับให้เล่นสนุก ─────
+   gun.n = จำนวนลำกล้อง (1 ชุดยิงออกกี่นัด) · gun.cal = ขนาดลำกล้อง มม. · rs/ls = ความกระจายตามระยะ/ตามขวาง (สัดส่วนของระยะยิง)
+   tur = จำนวนแท่นปืน · tau = เวลาที่ระบบคุมการยิงเรียนรู้เป้า (น้อย = เร็ว) · dcp = กำลังลูกเรือกู้ภัย · torp.dm = ตัวคูณความแรงตอร์ปิโด */
+const CLASS_DEF = {
+  BB: { cls:'BB', short:'ประจัญบาน', minPx:22, plane:true, trav:5, tol:3 },
+  CL: { cls:'CL', short:'ลาดตระเวน', minPx:17, plane:true, trav:9, tol:3.5 },
+  DD: { cls:'DD', short:'พิฆาต', minPx:13, plane:false, trav:14, tol:4 },
+  CV: { cls:'CV', short:'เรือบรรทุก', minPx:22, plane:false, trav:9, tol:4 }
+};
+const SHIP_DEFS = {
+  yamato:    { c:'BB', nm:'Yamato', flag:'ญี่ปุ่น', desc:'ปืน 46 ซม. ใหญ่สุด เลือดเยอะสุด แต่ช้า ล็อกเป้าช้า ต่อสู้อากาศยานอ่อน ปืนรอง 15.5 ซม. 6 กระบอก',
+               slim:1,
+               hull:[[0.5,0],[0.497,0.12],[0.49,0.273],[0.48,0.316],[0.47,0.332],[0.45,0.363],[0.42,0.412],[0.4,0.454],[0.35,0.558],[0.3,0.686],[0.25,0.805],[0.2,0.895],[0.15,0.962],[0.1,1],[0,1],[-0.1,1],[-0.2,1],[-0.25,1],[-0.3,0.94],[-0.35,0.9],[-0.4,0.78],[-0.43,0.62],[-0.45,0.54],[-0.47,0.34],[-0.49,0.2],[-0.5,0.01]],   // วัดจากแปลนจริง
+               deck:[["poly",[[-47,0],[-43,8],[-38,13],[-6,13],[2,9],[5,0]]],["box",-110,12,6],["funnel",-24.5,13,7],["box",-3,14,10],["dot",-28.2,18.0,5],["dot",-23.0,18.0,5],["dot",-17.3,18.0,5],["dot",-11.7,18.0,5],["dot",-5.8,18.0,5],["mast",-3,14],["mast",-37,12]],   // dot = [dot, x, |y|, เส้นผ่านศูนย์กลาง] วงกลมคู่ซ้าย/ขวา
+               L:263, B:39, hp:7500, maxKn:26, turn:1.5, accel:.13, ammo:36, tur:3, dcp:1.3, tau:15, aa:{ range:6000, rate:.016 },
+               gun:{ n:9, cal:460, td:19, reload:27, range:23000, vel:650, rs:.0054, ls:.0027 } },
+  iowa:      { c:'BB', nm:'Iowa', flag:'สหรัฐ', desc:'เร็วสุดในกลุ่ม BB ล็อกเป้าไว ต่อสู้อากาศยานแรง ปืนรอง 12.7 ซม. 20 กระบอกคุมเรือเล็ก',
+               slim:1,
+               hull:[[0.5,0],[0.496,0.141],[0.49,0.172],[0.474,0.188],[0.454,0.219],[0.413,0.281],[0.373,0.328],[0.332,0.422],[0.292,0.484],[0.252,0.609],[0.211,0.734],[0.171,0.828],[0.13,0.891],[0.09,0.938],[0.049,0.953],[0.009,0.984],[-0.031,0.984],[-0.072,1],[-0.112,1],[-0.153,1],[-0.193,0.969],[-0.233,0.969],[-0.274,0.969],[-0.314,0.938],[-0.355,0.875],[-0.395,0.766],[-0.435,0.625],[-0.452,0.547],[-0.468,0.484],[-0.484,0.391],[-0.492,0.312],[-0.5,0.219]],   // วัดจากแปลนจริง
+               deck:[["poly",[[-58.7,0],[-41.7,11.3],[16,11.3],[25.6,0]]],["funnel",-33.5,9,7],["funnel",-8.4,9,7],["box",14.5,22,11],["mast",14,14],["mast",-33.5,10]],
+               L:270, B:33, hp:6500, maxKn:31, turn:1.9, accel:.18, ammo:36, tur:3, dcp:1.7, tau:9, aa:{ range:7000, rate:.026 },
+               gun:{ n:9, cal:406, td:13, reload:25, range:21000, vel:640, rs:.0047, ls:.0023 } },
+  montana:   { c:'BB', nm:'Montana', flag:'สหรัฐ', desc:'ปืน 40.6 ซม. 12 กระบอก แรงสุดฝั่งสหรัฐ เลือดเยอะ แต่ช้ากว่า Iowa ปืนรอง 12.7 ซม. 20 กระบอก',
+               slim:1,
+               hull:[[0.5,0],[0.497,0.11],[0.495,0.157],[0.49,0.188],[0.48,0.2],[0.47,0.231],[0.45,0.262],[0.42,0.323],[0.38,0.415],[0.34,0.526],[0.3,0.649],[0.25,0.791],[0.2,0.908],[0.15,0.951],[0.1,1],[0.05,1],[0,1],[-0.05,1],[-0.1,1],[-0.15,1],[-0.2,1],[-0.25,0.969],[-0.3,0.951],[-0.35,0.895],[-0.4,0.791],[-0.43,0.686],[-0.45,0.594],[-0.47,0.483],[-0.485,0.391],[-0.495,0.28],[-0.5,0.12]],   // วัดจากแปลนจริง
+               deck:[["poly",[[-33,0],[-31,7],[-10,9],[8,10],[20,10.5],[34,9],[40,5],[41,0]]],["box",18,16,10],["funnel",10.7,9,7],["funnel",-13.0,9,7],["mast",16,10],["mast",-18.2,10]],
+               L:281, B:37, hp:7200, maxKn:28, turn:1.7, accel:.15, ammo:36, tur:4, dcp:1.6, tau:10, aa:{ range:7000, rate:.026 },
+               gun:{ n:12, cal:406, td:13, reload:26, range:21500, vel:645, rs:.0046, ls:.0023 } },
+  carolina:  { c:'BB', nm:'N. Carolina', flag:'สหรัฐ', desc:'สมดุล เรดาร์ดี ต่อสู้อากาศยานแรง ปืนรอง 12.7 ซม. 20 กระบอก แต่เลือดน้อยกว่าเพื่อน',
+               slim:1,
+               hull:[[0.5,0],[0.497,0.12],[0.488,0.19],[0.481,0.263],[0.462,0.316],[0.443,0.368],[0.409,0.421],[0.367,0.5],[0.325,0.579],[0.282,0.632],[0.24,0.711],[0.198,0.763],[0.155,0.842],[0.113,0.895],[0.071,0.947],[0.029,0.974],[-0.014,0.974],[-0.056,1.0],[-0.098,1.0],[-0.141,1.0],[-0.183,0.974],[-0.225,0.947],[-0.267,0.921],[-0.31,0.868],[-0.352,0.816],[-0.394,0.737],[-0.437,0.632],[-0.458,0.553],[-0.475,0.526],[-0.487,0.474],[-0.5,0.289]],   // วัดจากแปลนจริง
+               deck:[["poly",[[-51.5,0],[-33.5,11.4],[20.4,11.4],[27,7]]],["funnel",-28.5,7,5.5],["funnel",-16.0,7,5.5],["box",6,26,10],["mast",4,14],["mast",-29,10]],
+               L:222, B:33, hp:5600, maxKn:27.5, turn:1.8, accel:.15, ammo:36, tur:3, dcp:1.6, tau:9, aa:{ range:6800, rate:.025 },
+               gun:{ n:9, cal:406, td:13, reload:26, range:20500, vel:630, rs:.0049, ls:.0024 } },
+  arkansas:  { c:'BB', nm:'Arkansas', flag:'สหรัฐ', desc:'เรือประจัญบานรุ่นเก่า ปืน 30.5 ซม. 12 กระบอก 6 ป้อมคู่ ยิงถี่ แต่ช้าและเลือดน้อยกว่าเพื่อน',
+               slim:1,
+               hull:[[0.5,0],[0.497,0.08],[0.495,0.098],[0.49,0.124],[0.48,0.162],[0.47,0.203],[0.45,0.291],[0.42,0.393],[0.38,0.504],[0.34,0.6],[0.3,0.673],[0.25,0.764],[0.2,0.857],[0.15,0.927],[0.1,0.956],[0.05,0.982],[0,0.985],[-0.05,0.985],[-0.1,0.985],[-0.15,0.971],[-0.2,0.956],[-0.25,0.907],[-0.3,0.828],[-0.35,0.708],[-0.4,0.562],[-0.43,0.46],[-0.45,0.413],[-0.47,0.366],[-0.485,0.279],[-0.495,0.22],[-0.5,0.1]],   // วัดจากแปลนจริง
+               deck:[["poly",[[8,0],[9,6.5],[30,7.5],[34,5],[36,2.5],[36.5,0]]],["box",25,12,11],["box",-36.5,7,7.5],["funnel",11.8,6,6],["mast",20,10],["mast",-35.5,8]],
+               L:171, B:32, hp:4500, maxKn:20.5, turn:1.9, accel:.12, ammo:40, tur:6, dcp:1.3, tau:14, aa:{ range:5000, rate:.020 },
+               gun:{ n:12, cal:305, td:10, reload:22, range:17500, vel:600, rs:.0055, ls:.0028 } },
+  tirpitz:   { c:'BB', nm:'Tirpitz', flag:'เยอรมนี', desc:'กระสุนรวมกลุ่มแน่นสุด เกราะหนา ยิงตอร์ปิโดได้ 8 ท่อ ปืนรอง 15 ซม. 12 กระบอก',
+               slim:1,
+               hull:[[0.5,0],[0.495,0.053],[0.483,0.093],[0.471,0.147],[0.459,0.187],[0.444,0.2],[0.403,0.36],[0.362,0.467],[0.321,0.573],[0.28,0.653],[0.239,0.733],[0.198,0.813],[0.157,0.867],[0.116,0.92],[0.075,0.947],[0.034,0.973],[-0.007,1],[-0.048,0.973],[-0.089,0.96],[-0.13,0.92],[-0.171,0.893],[-0.213,0.84],[-0.254,0.787],[-0.295,0.733],[-0.336,0.653],[-0.377,0.547],[-0.418,0.44],[-0.459,0.293],[-0.469,0.253],[-0.481,0.2],[-0.494,0.12],[-0.5,0.04]],   // วัดจากแปลนจริง
+               deck:[["poly",[[5,0],[8,7.3],[26,7.5],[32,6],[35,2.5],[35.5,0]]],["box",-22,16,9],["box",-37,8,8],["funnel",-1.5,10,6.2],["mast",20,14],["mast",-22,10]],
+               L:251, B:36, hp:6500, maxKn:29, turn:1.7, accel:.15, ammo:36, tur:4, dcp:1.4, tau:11, aa:{ range:6200, rate:.019 },
+               gun:{ n:8, cal:380, td:13, reload:24, range:20000, vel:630, rs:.0041, ls:.0020 },
+               torp:{ n:4, total:8, reload:75, spacing:170, range:8000, dm:1 } },
+  scharnhorst: { c:'BB', nm:'Scharnhorst', flag:'เยอรมนี', desc:'ปืน 28 ซม. 9 กระบอก เร็วและแม่น ยิงรัวกว่าปืนใหญ่รุ่นอื่น แต่กระสุนเล็ก ปืนรอง 15 ซม. 12 กระบอก',
+               slim:1,
+               hull:[[0.5,0],[0.497,0.1],[0.495,0.194],[0.49,0.236],[0.48,0.25],[0.47,0.292],[0.45,0.333],[0.42,0.431],[0.38,0.542],[0.34,0.625],[0.3,0.708],[0.25,0.792],[0.2,0.875],[0.15,0.931],[0.1,0.972],[0.05,1],[0,1],[-0.05,1],[-0.1,1],[-0.15,0.958],[-0.2,0.903],[-0.25,0.833],[-0.3,0.75],[-0.35,0.639],[-0.4,0.542],[-0.43,0.444],[-0.45,0.375],[-0.47,0.292],[-0.485,0.222],[-0.495,0.2],[-0.5,0.1]],   // วัดจากแปลน Gneisenau (เรือพี่น้อง) · ภาพเล็กมาก
+               deck:[["poly",[[-2,0],[-1,9],[14,9.5],[30,8],[38,4],[40,0]]],["poly",[[-52,0],[-48,6],[-40,10],[-28,10],[-24,6],[-23,0]]],["box",11.7,10,10],["funnel",-5.5,10,5.6],["mast",-12.2,8],["mast",12,8]],
+               L:235, B:30, hp:5300, maxKn:31, turn:2.0, accel:.18, ammo:40, tur:3, dcp:1.5, tau:10, aa:{ range:6000, rate:.020 },
+               gun:{ n:9, cal:283, td:12, reload:20, range:18500, vel:660, rs:.0044, ls:.0022 } },
+  ulrich: { c:'BB', nm:'Ulrich von Hutten', flag:'เยอรมนี', desc:'เรือประจัญบานตามแบบแปลน H-39 ของเยอรมนี ปืน 40.6 ซม. 8 กระบอก 4 ป้อมคู่ เครื่องยนต์ดีเซลความเร็ว 30 นอต',
+               slim:1,
+               hull:[[0.5,0],[0.497,0.06],[0.49,0.12],[0.48,0.18],[0.46,0.24],[0.42,0.34],[0.37,0.45],[0.3,0.6],[0.2,0.78],[0.1,0.92],[0.05,0.98],[0,1.0],[-0.05,1.0],[-0.1,0.98],[-0.2,0.93],[-0.3,0.85],[-0.38,0.72],[-0.43,0.58],[-0.46,0.44],[-0.48,0.3],[-0.495,0.15],[-0.5,0.05]],
+               deck:[["poly",[[-52,0],[-46,8],[-36,10],[-12,11],[12,11],[36,9],[45,5],[47,0]]],["box",-20,16,10],["funnel",-2,10,7],["mast",24,14],["mast",-22,10]],
+               L:277.8, B:37, hp:7100, maxKn:30, turn:1.7, accel:.14, ammo:36, tur:4, dcp:1.6, tau:11, aa:{ range:6500, rate:.022 },
+               gun:{ n:8, cal:406, td:13, reload:26, range:21500, vel:645, rs:.0045, ls:.0022 } },
+  littorio:  { c:'BB', nm:'Littorio', flag:'อิตาลี', desc:'ปืน 38.1 ซม. 9 กระบอก วิถีเร็ว พิสัยไกล แต่กระสุนกระจายตัวมาก ปืนรอง 15.2 ซม. 12 กระบอก',
+               slim:1,
+               hull:[[0.5,0],[0.497,0.1],[0.495,0.106],[0.49,0.133],[0.48,0.173],[0.47,0.222],[0.45,0.321],[0.42,0.402],[0.38,0.515],[0.34,0.622],[0.3,0.708],[0.25,0.784],[0.2,0.865],[0.15,0.933],[0.1,0.978],[0.05,1],[0,1],[-0.05,1],[-0.1,0.996],[-0.15,0.964],[-0.2,0.996],[-0.25,0.901],[-0.3,0.843],[-0.35,0.762],[-0.4,0.645],[-0.43,0.537],[-0.45,0.461],[-0.47,0.357],[-0.485,0.326],[-0.495,0.25],[-0.5,0.1]],   // วัดจากแปลนจริง (แปลนเป็นของ Vittorio Veneto ชั้นเดียวกัน)
+               deck:[["poly",[[-34,0],[-33,6],[-8,8],[10,8.5],[28,8.5],[38,5],[39,0]]],["box",16,12,9],["box",-28.5,8,7],["funnel",-15.3,9.5,7],["funnel",-0.5,8.5,6.5],["mast",7.2,10],["mast",-28.3,8]],
+               L:238, B:33, hp:6000, maxKn:30, turn:1.8, accel:.17, ammo:36, tur:3, dcp:1.6, tau:12, aa:{ range:6000, rate:.018 },
+               gun:{ n:9, cal:381, td:13, reload:30, range:21500, vel:680, rs:.0058, ls:.0029 } },
+  nelson:    { c:'BB', nm:'Nelson', flag:'อังกฤษ', arc:130, cit:.24,
+               slim:1,   // วาดตามสัดส่วนกว้าง/ยาวจริง (ไม่ใส่ = กว้าง 0.3 ของความยาว)
+               hull:[[0.5,0],[0.49,0.071],[0.47,0.166],[0.45,0.254],[0.42,0.363],[0.38,0.492],[0.34,0.593],[0.3,0.681],[0.25,0.776],[0.2,0.858],[0.15,0.919],[0.1,0.966],[0.05,0.993],[0,1.0],[-0.1,1.0],[-0.15,1.0],[-0.2,0.986],[-0.25,0.946],[-0.3,0.858],[-0.35,0.749],[-0.4,0.6],[-0.43,0.485],[-0.45,0.39],[-0.47,0.275],[-0.49,0.146],[-0.5,0.02]],   // วัดจากแปลนจริง · [x เป็นสัดส่วน L, y เป็นสัดส่วนครึ่งความกว้าง] กราบซ้ายสะท้อนอัตโนมัติ
+               deck:[["poly",[[-85,5.7],[-76,5.7],[-68,8.0],[-52,9.4],[-27,9.6],[-21,7.2],[-10,3.2],[-6,0]]],["funnel",-48,7,5],["box",-17,12,7],["mast",-71.4,10],["mast",-20,10]],   // poly = ตัวเรือนดาดฟ้า [[x ม., ครึ่งกว้าง ม.]...] · box/funnel = [ชนิด, x, ยาว, กว้าง] · mast = [mast, x, กว้างคานเสา]
+               desc:'ปืน 40.6 ซม. 9 กระบอกอยู่หัวเรือทั้งหมด ยิงไปท้ายไม่ได้ ช้าที่สุดในกลุ่ม ปืนรอง 15.2 ซม. 12 กระบอกอยู่ท้ายเรือ',
+               L:216, B:32, hp:5500, maxKn:23, turn:1.4, accel:.12, ammo:36, tur:3, dcp:1.4, tau:13, aa:{ range:5500, rate:.016 },
+               gun:{ n:9, cal:406, td:15, reload:30, range:20500, vel:630, rs:.0050, ls:.0025 } },
+  kgv:       { c:'BB', nm:'King George V', flag:'อังกฤษ', desc:'ปืน 35.6 ซม. 10 กระบอก (ป้อมสี่กระบอก 2 ป้อม + ป้อมคู่) ปืนรอง 13.3 ซม. 16 กระบอกยิงได้ทั้งเรือและอากาศยาน เกราะหนา แต่ปืนขัดข้องง่าย',
+               slim:1,
+               hull:[[0.5,0],[0.497,0.08],[0.495,0.096],[0.49,0.142],[0.48,0.187],[0.47,0.251],[0.45,0.361],[0.42,0.47],[0.38,0.589],[0.34,0.689],[0.3,0.753],[0.25,0.836],[0.2,0.89],[0.15,0.945],[0.1,0.973],[0.05,1],[0,1],[-0.05,1],[-0.1,1],[-0.15,1],[-0.2,0.963],[-0.25,0.918],[-0.3,0.863],[-0.35,0.726],[-0.4,0.598],[-0.43,0.489],[-0.45,0.416],[-0.47,0.279],[-0.485,0.187],[-0.495,0.15],[-0.5,0.08]],   // วัดจากแปลนจริง
+               deck:[["poly",[[8,0],[10,8],[28,9],[34,5],[36,0]]],["poly",[[-47.6,0],[-40.2,9.2],[-12,10],[-10,0]]],["box",20,14,12],["funnel",-25.0,8,6.8],["funnel",2.5,8,6.8],["mast",6.7,8],["mast",-43.5,6]],
+               L:227, B:31.4, hp:5800, maxKn:28, turn:1.8, accel:.15, ammo:36, tur:3, dcp:1.6, tau:10, aa:{ range:6500, rate:.024 },
+               gun:{ n:10, cal:356, td:13, reload:28, range:20000, vel:610, rs:.0054, ls:.0027 } },
+  vanguard:  { c:'BB', nm:'Vanguard', flag:'อังกฤษ', desc:'ปืน 38.1 ซม. 8 กระบอก เรือประจัญบานอังกฤษลำสุดท้าย เร็วและแม่น ปืนรอง 13.3 ซม. 16 กระบอก ต่อสู้อากาศยานแรง',
+               slim:1,
+               hull:[[0.5,0],[0.497,0.08],[0.495,0.118],[0.49,0.159],[0.48,0.241],[0.47,0.292],[0.45,0.385],[0.42,0.467],[0.38,0.579],[0.34,0.662],[0.3,0.723],[0.25,0.846],[0.2,0.908],[0.15,0.938],[0.1,0.969],[0.05,1],[0,1],[-0.05,1],[-0.1,1],[-0.15,0.969],[-0.2,0.969],[-0.25,0.908],[-0.3,0.846],[-0.35,0.723],[-0.4,0.61],[-0.43,0.508],[-0.45,0.436],[-0.47,0.374],[-0.485,0.313],[-0.495,0.26],[-0.5,0.15]],   // วัดจากแปลนจริง
+               deck:[["poly",[[10,0],[12,7],[32,7.5],[37,3.5],[38,0]]],["poly",[[-51,0],[-48,5],[-42,8],[-10,8.5],[-6,5],[-5,0]]],["box",22,18,10],["funnel",-16.3,6,4.5],["funnel",7.7,6,4.5],["mast",12.2,8],["mast",-21,6]],
+               L:248, B:32.9, hp:6000, maxKn:30, turn:1.8, accel:.17, ammo:36, tur:4, dcp:1.6, tau:10, aa:{ range:6800, rate:.028 },
+               gun:{ n:8, cal:381, td:11, reload:27, range:20500, vel:640, rs:.0050, ls:.0025 } },
+  sovetsky:  { c:'BB', nm:'Sovetsky Soyuz', flag:'โซเวียต', desc:'ปืน 40.6 ซม. 9 กระบอก ลำใหญ่ทนทาน ปืนรอง 15.2 ซม. 12 กระบอกข้างลำ แต่ช้ากว่า Iowa และเล็งหยาบกว่า',
+               slim:1,
+               hull:[[0.5,0],[0.497,0.05],[0.495,0.07],[0.49,0.118],[0.48,0.19],[0.47,0.268],[0.45,0.368],[0.42,0.484],[0.38,0.61],[0.34,0.699],[0.3,0.764],[0.25,0.863],[0.2,0.915],[0.15,0.949],[0.1,0.966],[0.05,0.983],[0,0.983],[-0.05,1],[-0.1,0.986],[-0.15,1],[-0.2,0.969],[-0.25,0.932],[-0.3,0.863],[-0.35,0.822],[-0.4,0.726],[-0.43,0.631],[-0.45,0.549],[-0.47,0.45],[-0.485,0.337],[-0.495,0.22],[-0.5,0.1]],   // วัดจากแปลนจริง
+               deck:[["poly",[[-56,0],[-50,5],[-40,9],[-25,9.5],[-5,10],[10,8.5],[22,6],[24,0]]],["box",5,16,10],["funnel",-35.8,9,7],["funnel",-11.2,9.5,8.5],["mast",-28.4,12],["mast",3,8]],
+               L:269, B:39, hp:6500, maxKn:28, turn:1.7, accel:.16, ammo:36, tur:3, dcp:1.5, tau:10, aa:{ range:6000, rate:.018 },
+               gun:{ n:9, cal:406, td:16, reload:26, range:21000, vel:640, rs:.0050, ls:.0025 } },
+  alsace:    { c:'BB', nm:'Alsace', flag:'ฝรั่งเศส', desc:'ปืน 38 ซม. 12 กระบอก ป้อมสี่กระบอก 3 ป้อม เกราะหนา แต่บรรจุช้า ปืนรอง 15.2 ซม. 9 กระบอกกลางลำ',
+               slim:1,
+               hull:[[0.5,0],[0.497,0.1],[0.495,0.129],[0.49,0.169],[0.48,0.207],[0.47,0.237],[0.45,0.295],[0.42,0.373],[0.38,0.468],[0.34,0.542],[0.3,0.617],[0.25,0.695],[0.2,0.763],[0.15,0.831],[0.1,0.881],[0.05,0.932],[0,0.966],[-0.05,1],[-0.1,1],[-0.15,0.966],[-0.2,0.963],[-0.25,0.878],[-0.3,0.786],[-0.35,0.678],[-0.4,0.559],[-0.43,0.478],[-0.45,0.42],[-0.47,0.359],[-0.485,0.302],[-0.495,0.22],[-0.5,0.1]],   // วัดจากแปลนจริง
+               deck:[["poly",[[-44,0],[-40,5.5],[-34,7.5],[-8,8.5],[6,7.5],[13,4.5],[15,0]]],["box",-11,17,12],["funnel",-41.5,6,5],["dot",-31.0,14.0,4.5],["dot",-22.0,14.0,4.5],["dot",-14.0,14.0,4.5],["dot",-5.5,14.0,4.5],["mast",-12.5,10],["mast",-33.4,8]],   // dot = แท่นปืนต่อสู้อากาศยาน 10 ซม. (วาดอย่างเดียว ไม่ยิงเอง)
+               L:248, B:33, hp:6300, maxKn:31, turn:1.9, accel:.17, ammo:36, tur:3, dcp:1.6, tau:11, aa:{ range:6500, rate:.022 },
+               gun:{ n:12, cal:380, td:14, reload:32, range:20500, vel:670, rs:.0055, ls:.0027 } },
+  eugen:     { c:'CL', nm:'Prinz Eugen', flag:'เยอรมนี', desc:'ลาดตระเวนหนัก ปืน 20 ซม. 8 กระบอก เล็งแม่น ตอร์ปิโด 6 ท่อ',
+               slim:1,
+               hull:[[0.5,0],[0.495,0.176],[0.485,0.248],[0.47,0.296],[0.45,0.4],[0.42,0.48],[0.38,0.584],[0.34,0.664],[0.3,0.768],[0.25,0.872],[0.2,0.96],[0.15,1.0],[0.1,1.0],[0.05,1.0],[0,1.0],[-0.05,1.0],[-0.1,1.0],[-0.15,1.0],[-0.2,0.96],[-0.25,0.96],[-0.3,0.88],[-0.35,0.84],[-0.4,0.728],[-0.43,0.656],[-0.45,0.6],[-0.47,0.512],[-0.485,0.416],[-0.485,0.42],[-0.495,0.27],[-0.5,0.12]],   // วัดจากแปลนจริง
+               deck:[["poly",[[-47,0],[-39,6],[-30,7],[18,7.5],[36,7.5],[41,4],[41.5,0]]],["box",-14,14,9],["box",27,18,8],["funnel",7.2,8.5,4],["dot",-33.3,7.6,4.5],["dot",-12.3,7.6,4.5],["dot",33.0,8.0,4.5],["mast",24,10],["mast",-21,8]],   // dot = แท่นปืนต่อสู้อากาศยาน 10.5 ซม. (วาดอย่างเดียว ไม่ยิงเอง)
+               L:207, B:22, hp:3300, maxKn:32, turn:2.4, accel:.24, ammo:60, tur:4, dcp:1.3, tau:11, aa:{ range:5500, rate:.017 },
+               gun:{ n:8, cal:203, td:9.5, reload:11, range:17000, vel:620, rs:.0044, ls:.0022 },
+               torp:{ n:3, total:6, reload:65, spacing:150, range:8000, dm:1 } },
+  mogami:    { c:'CL', nm:'Mogami', flag:'ญี่ปุ่น', desc:'ลาดตระเวนหนัก ปืน 20 ซม. 10 กระบอก ตอร์ปิโดไกลและแรง 12 ท่อ แต่ล็อกเป้าช้า',
+               slim:1,
+               hull:[[0.5,0],[0.495,0.146],[0.49,0.176],[0.48,0.239],[0.47,0.283],[0.45,0.346],[0.42,0.439],[0.38,0.537],[0.34,0.615],[0.3,0.688],[0.25,0.78],[0.2,0.854],[0.15,0.917],[0.1,0.951],[0.05,0.98],[0,0.98],[-0.05,0.98],[-0.1,1.0],[-0.15,1.0],[-0.2,1.0],[-0.25,0.927],[-0.3,0.878],[-0.35,0.8],[-0.4,0.663],[-0.43,0.556],[-0.45,0.463],[-0.47,0.361],[-0.485,0.234],[-0.5,0.146]],   // วัดจากแปลนจริง
+               deck:[["poly",[[-24,0],[-22,6.5],[-2,7],[10,5.5],[20,7.5],[30,8],[34,4],[35,0]]],["box",25,10,10],["funnel",2.5,10,3.6],["dot",7.9,8.7,6.4],["dot",-6.3,8.8,6.4],["mast",18.5,8],["mast",-12.3,8]],   // dot = แท่นปืนต่อสู้อากาศยาน 12.7 ซม. บนสปอนสัน (วาดอย่างเดียว)
+               L:200, B:20, hp:3000, maxKn:34, turn:2.5, accel:.24, ammo:60, tur:5, dcp:1.0, tau:15, aa:{ range:4800, rate:.012 },
+               gun:{ n:10, cal:203, td:8.5, reload:11, range:17000, vel:620, rs:.0052, ls:.0026 },
+               torp:{ n:4, total:12, reload:60, spacing:150, range:12000, dm:1.25 } },
+  agano:     { c:'CL', nm:'Agano', flag:'ญี่ปุ่น', desc:'เร็ว ตอร์ปิโด 8 ท่อไกลและแรง แต่ปืนน้อยและป้องกันอากาศอ่อน',
+               slim:1,
+               hull:[[0.5,0],[0.497,0.15],[0.495,0.257],[0.49,0.352],[0.48,0.454],[0.47,0.537],[0.45,0.619],[0.42,0.683],[0.38,0.746],[0.34,0.81],[0.3,0.841],[0.25,0.905],[0.2,0.937],[0.15,0.968],[0.1,1],[0.05,1],[0,1],[-0.05,1],[-0.1,1],[-0.15,0.968],[-0.2,0.968],[-0.25,0.937],[-0.3,0.873],[-0.35,0.81],[-0.4,0.727],[-0.43,0.651],[-0.45,0.6],[-0.47,0.524],[-0.485,0.422],[-0.5,0.164]],   // วัดจากแปลนจริง
+               deck:[["poly",[[-20,0],[-19.5,7],[0,7],[8,6],[12,3.8],[30,4.2],[33,0]]],["box",-45,13,9],["box",-25,8,2.8],["box",23,10,6],["funnel",5.6,8.5,3.6],["dot",17.0,5.9,4.6],["dot",-1.0,6.2,3.6],["mast",16,8],["mast",-45,8],["mast",-8.5,8]],   // dot = แท่นปืนต่อสู้อากาศยาน (วาดอย่างเดียว ไม่ยิงเอง)
+               L:175, B:15, hp:2200, maxKn:35, turn:2.8, accel:.26, ammo:60, tur:3, dcp:1.0, tau:15, aa:{ range:4600, rate:.011 },
+               gun:{ n:6, cal:152, td:7, reload:8, range:15000, vel:600, rs:.0055, ls:.0028 },
+               torp:{ n:4, total:8, reload:60, spacing:150, range:12000, dm:1.25 } },
+  cleveland: { c:'CL', nm:'Cleveland', flag:'สหรัฐ', desc:'ปืน 15 ซม. 12 กระบอก ยิงรัวสุด ล็อกไว ต่อสู้อากาศยานแรง ไม่มีตอร์ปิโด',
+               slim:1,
+               hull:[[0.5,0],[0.497,0.17],[0.495,0.281],[0.49,0.337],[0.48,0.397],[0.47,0.438],[0.45,0.514],[0.42,0.595],[0.38,0.661],[0.34,0.716],[0.3,0.767],[0.25,0.823],[0.2,0.873],[0.15,0.899],[0.1,0.944],[0.05,0.985],[0,0.985],[-0.05,1],[-0.1,1],[-0.15,1],[-0.2,0.975],[-0.25,0.975],[-0.3,0.924],[-0.35,0.873],[-0.4,0.823],[-0.43,0.772],[-0.45,0.722],[-0.47,0.625],[-0.485,0.468],[-0.5,0.1]],   // วัดจากแปลนจริง
+               deck:[["poly",[[-32,0],[-32,7.5],[29,7.5],[35,3],[36,0]]],["box",-18,22,11],["box",21,15,10],["funnel",-7.5,6,4.5],["funnel",4.5,7,5],["dot",32.9,0,4.5],["dot",-29.6,0,4.5],["dot",19.5,6.9,4.5],["dot",-19.9,7.3,4.5],["mast",10.6,8],["mast",-10.1,6]],   // dot = แท่นปืน 5 นิ้ว (วาดอย่างเดียว ไม่ยิงเอง)
+               L:186, B:20, hp:2700, maxKn:32.5, turn:2.6, accel:.25, ammo:60, tur:4, dcp:1.5, tau:9, aa:{ range:5600, rate:.024 },
+               gun:{ n:12, cal:152, td:8.5, reload:8, range:15500, vel:610, rs:.0050, ls:.0025 } },
+  atlanta:   { c:'CL', nm:'Atlanta', flag:'สหรัฐ', desc:'เรือลาดตระเวนต่อสู้อากาศยาน ปืน 5 นิ้ว ยิงรัวเร็ว ล็อกไว ต่อสู้อากาศยานแรงสุด แต่เกราะบางและกระสุนเล็ก',
+               slim:1,
+               hull:[[0.5,0],[0.497,0.12],[0.495,0.213],[0.49,0.24],[0.48,0.28],[0.47,0.32],[0.45,0.36],[0.42,0.44],[0.38,0.547],[0.34,0.64],[0.3,0.72],[0.25,0.8],[0.2,0.88],[0.15,0.92],[0.1,0.96],[0.05,1.0],[0,1.0],[-0.05,1.0],[-0.1,1.0],[-0.15,0.987],[-0.2,0.96],[-0.25,0.92],[-0.3,0.88],[-0.35,0.827],[-0.4,0.72],[-0.43,0.667],[-0.45,0.6],[-0.47,0.573],[-0.485,0.533],[-0.495,0.4],[-0.5,0.25]],   // วัดจากแปลนจริง
+               deck:[["poly",[[18,0],[19,4.5],[27,4.5],[30,2.5],[31,0]]],["box",24,10,8],["box",-26.8,6,6],["funnel",-8.0,6,3.2],["funnel",11.5,6.5,3.4],["dot",20.0,5.4,5.0],["mast",12.9,8],["mast",-26.8,4]],   // dot = แท่นต่อสู้อากาศยาน (วาดอย่างเดียว ไม่ยิงเอง)
+               L:165, B:16.2, hp:2200, maxKn:32.5, turn:2.6, accel:.24, ammo:90, tur:8, dcp:1.2, tau:9, aa:{ range:6000, rate:.030 },
+               gun:{ n:16, cal:127, td:5.5, reload:4.5, range:12000, vel:590, rs:.0056, ls:.0028 },
+               torp:{ n:4, total:8, reload:60, spacing:150, range:9000, dm:1 } },
+  trekronor: { c:'CL', nm:'Tre Kronor', flag:'สวีเดน', desc:'ลาดตระเวนเบาสวีเดน ปืน 15.2 ซม. 7 กระบอก ป้อมสามกระบอกอยู่หน้า เร็ว ต่อสู้อากาศยานแรง แต่เกราะบาง',
+               slim:1,
+               hull:[[0.5,0],[0.497,0.14],[0.495,0.269],[0.49,0.312],[0.48,0.398],[0.47,0.462],[0.45,0.548],[0.42,0.677],[0.38,0.742],[0.34,0.806],[0.3,0.828],[0.25,0.871],[0.2,0.871],[0.15,0.935],[0.1,0.96],[0.05,1.0],[0,1.0],[-0.05,1.0],[-0.1,0.96],[-0.15,0.96],[-0.2,0.96],[-0.25,0.871],[-0.3,0.871],[-0.35,0.806],[-0.4,0.677],[-0.43,0.613],[-0.45,0.548],[-0.47,0.484],[-0.485,0.398],[-0.493,0.25],[-0.5,0.1]],   // วัดจากแปลน Göta Lejon (เรือพี่น้อง) · ภาพเล็กมาก
+               deck:[["poly",[[-37.6,0],[-30,3.5],[-24,4.8],[-10,5.6],[10,6.0],[28,5.8],[38,4.5],[43,2.5],[44,0]]],["box",34,12,8],["funnel",-3.2,5.7,3.6],["funnel",16.5,8.5,4.2],["mast",28,6],["mast",2.4,6]],
+               L:182, B:16.5, hp:2400, maxKn:33, turn:2.7, accel:.25, ammo:60, tur:3, dcp:1.2, tau:10, aa:{ range:5600, rate:.022 },
+               gun:{ n:7, cal:152, td:7, reload:8, range:16000, vel:640, rs:.0048, ls:.0024 },
+               torp:{ n:3, total:6, reload:65, spacing:150, range:8000, dm:1 } },
+  gotalejon: { c:'CL', nm:'Göta Lejon', flag:'สวีเดน', desc:'ลาดตระเวนเบาสวีเดน ปืน 15.2 ซม. 7 กระบอก ป้อมสามกระบอกอยู่หน้า เร็ว ต่อสู้อากาศยานแรง แต่เกราะบาง เรือพี่น้อง tre kronor',
+               slim:1,
+               hull:[[0.5,0],[0.497,0.14],[0.495,0.269],[0.49,0.312],[0.48,0.398],[0.47,0.462],[0.45,0.548],[0.42,0.677],[0.38,0.742],[0.34,0.806],[0.3,0.828],[0.25,0.871],[0.2,0.871],[0.15,0.935],[0.1,0.96],[0.05,1.0],[0,1.0],[-0.05,1.0],[-0.1,0.96],[-0.15,0.96],[-0.2,0.96],[-0.25,0.871],[-0.3,0.871],[-0.35,0.806],[-0.4,0.677],[-0.43,0.613],[-0.45,0.548],[-0.47,0.484],[-0.485,0.398],[-0.493,0.25],[-0.5,0.1]],
+               deck:[["poly",[[-37.6,0],[-30,3.5],[-24,4.8],[-10,5.6],[10,6.0],[28,5.8],[38,4.5],[43,2.5],[44,0]]],["box",34,12,8],["funnel",-3.2,5.7,3.6],["funnel",16.5,8.5,4.2],["mast",28,6],["mast",2.4,6]],
+               L:182, B:16.5, hp:2400, maxKn:33, turn:2.7, accel:.25, ammo:60, tur:3, dcp:1.2, tau:10, aa:{ range:5600, rate:.022 },
+               gun:{ n:7, cal:152, td:7, reload:8, range:16000, vel:640, rs:.0048, ls:.0024 },
+               torp:{ n:3, total:6, reload:65, spacing:150, range:8000, dm:1 } },
+  fubuki:    { c:'DD', nm:'Fubuki', flag:'ญี่ปุ่น', desc:'ตอร์ปิโด 9 ท่อ ไกลและแรง ปืน 6 กระบอก แต่เปราะและล็อกเป้าช้า',
+               slim:1,
+               hull:[[0.5,0],[0.497,0.1],[0.495,0.187],[0.49,0.22],[0.48,0.268],[0.47,0.317],[0.45,0.415],[0.42,0.561],[0.38,0.707],[0.34,0.854],[0.3,0.967],[0.25,1],[0.2,1],[0.15,1],[0.1,1],[0.05,1],[0,1],[-0.05,1],[-0.1,1],[-0.15,0.967],[-0.2,0.951],[-0.25,0.902],[-0.3,0.854],[-0.35,0.756],[-0.4,0.691],[-0.43,0.61],[-0.45,0.545],[-0.47,0.463],[-0.485,0.415],[-0.485,0.415],[-0.495,0.25],[-0.5,0.12]],   // วัดจากแปลนจริง
+               deck:[["box",-21.6,8.6,3.0],["box",-11.3,8.4,3.0],["box",9.0,8.4,3.0],["box",26,8,6],["funnel",-6.2,3.5,3.2],["funnel",-0.6,5.2,3.6],["funnel",15.3,5.4,3.8],["mast",20.5,5],["mast",-29.2,4]],
+               L:118, B:10.4, hp:900, maxKn:38, turn:3.8, accel:.35, ammo:70, tur:3, dcp:.9, tau:15, aa:{ range:3500, rate:.008 },
+               gun:{ n:6, cal:127, td:5.5, reload:6, range:11500, vel:570, rs:.0062, ls:.0031 },
+               torp:{ n:3, total:12, reload:50, spacing:120, range:12000, dm:1.25 } },
+  shimakaze: { c:'DD', nm:'Shimakaze', flag:'ญี่ปุ่น', desc:'เร็วสุดในเกม ตอร์ปิโด 15 ท่อ ยิงพัดละ 5 ลูก แต่ไม่มีลูกสำรอง',
+               slim:1,
+               hull:[[0.5,0],[0.497,0.1],[0.495,0.181],[0.49,0.215],[0.48,0.257],[0.47,0.318],[0.45,0.406],[0.42,0.512],[0.38,0.63],[0.34,0.714],[0.3,0.806],[0.25,0.867],[0.2,0.924],[0.15,0.924],[0.1,0.95],[0.05,0.962],[0,0.981],[-0.05,1],[-0.1,1],[-0.15,1],[-0.2,1],[-0.25,0.962],[-0.3,0.924],[-0.35,0.848],[-0.4,0.752],[-0.43,0.73],[-0.45,0.615],[-0.47,0.524],[-0.485,0.421],[-0.485,0.421],[-0.495,0.3],[-0.5,0.12]],   // วัดจากแปลนจริง
+               deck:[["poly",[[19.5,0],[20.5,3.5],[24,5.3],[29,5.3],[31,3.5],[37.5,3.4],[38.5,0]]],["box",-22,8.6,4.6],["box",-8.8,8.4,4.6],["box",6.7,6.5,4.6],["funnel",0,4.6,3.4],["funnel",15.7,5.2,3.6],["mast",21.7,6],["mast",-27.7,4]],
+               L:129, B:11.2, hp:1000, maxKn:41, turn:3.6, accel:.38, ammo:70, tur:3, dcp:.9, tau:15, aa:{ range:3500, rate:.009 },
+               gun:{ n:6, cal:127, td:5.8, reload:6, range:11500, vel:570, rs:.0062, ls:.0031 },
+               torp:{ n:5, total:15, reload:55, spacing:100, range:12000, dm:1.25 } },
+  fletcher:  { c:'DD', nm:'Fletcher', flag:'สหรัฐ', desc:'ปืน 5 กระบอกยิงรัว ล็อกไว ต่อสู้อากาศยานดี ตอร์ปิโด 10 ท่อ',
+               slim:1,
+               hull:[[0.5,0],[0.497,0.08],[0.495,0.111],[0.49,0.173],[0.48,0.247],[0.47,0.296],[0.45,0.407],[0.42,0.519],[0.38,0.63],[0.34,0.704],[0.3,0.79],[0.25,0.852],[0.2,0.914],[0.15,0.963],[0.1,0.963],[0.05,1],[0,1],[-0.05,1],[-0.1,1],[-0.15,1],[-0.2,0.963],[-0.25,0.938],[-0.3,0.926],[-0.35,0.889],[-0.4,0.84],[-0.43,0.82],[-0.45,0.8],[-0.47,0.728],[-0.485,0.642],[-0.5,0.407]],   // วัดจากแปลนจริง
+               deck:[["poly",[[15.5,0],[16.5,4.3],[20.5,4.6],[24,3.4],[25,0]]],["box",-10.9,7.8,3.6],["box",2.2,8.2,3.6],["funnel",-5.1,4.5,3.4],["funnel",8.4,4.5,3.4],["dot",25.2,4.3,3.2],["dot",-26.4,0,4.8],["mast",14.9,5],["mast",-22.9,3]],
+               L:114.8, B:12, hp:1000, maxKn:38, turn:3.8, accel:.35, ammo:70, tur:5, dcp:1.2, tau:9, aa:{ range:4000, rate:.016 },
+               gun:{ n:5, cal:127, td:6, reload:5, range:12000, vel:590, rs:.0056, ls:.0028 },
+               torp:{ n:5, total:10, reload:50, spacing:110, range:9000, dm:1 } },
+  sumner:    { c:'DD', nm:'Allen M. Sumner', flag:'สหรัฐ', desc:'ปืน 5 นิ้ว 6 กระบอก ป้อมคู่ 3 ป้อม ยิงรัว ล็อกไว ต่อสู้อากาศยานดี ตอร์ปิโด 10 ท่อ',
+               slim:1,
+               hull:[[0.5,0],[0.497,0.08],[0.495,0.109],[0.49,0.147],[0.48,0.217],[0.47,0.271],[0.45,0.372],[0.42,0.481],[0.38,0.605],[0.34,0.698],[0.3,0.767],[0.25,0.814],[0.2,0.86],[0.15,0.907],[0.1,0.93],[0.05,0.961],[0,0.977],[-0.05,1],[-0.1,1],[-0.15,1],[-0.2,0.977],[-0.25,0.953],[-0.3,0.93],[-0.35,0.884],[-0.4,0.837],[-0.43,0.814],[-0.45,0.82],[-0.47,0.721],[-0.485,0.628],[-0.495,0.4],[-0.5,0.28]],   // วัดจากแปลนจริง
+               deck:[["poly",[[10.5,0],[11,4.8],[24,5.2],[26,3],[27,0]]],["poly",[[-36,0],[-34,3.5],[-30,4.3],[-20,4.3],[-18,2],[-17,0]]],["box",-30.0,7.9,3.2],["box",1.8,8.1,3.2],["funnel",-5.1,4.5,3.6],["funnel",8.5,4.5,3.6],["mast",11.2,6],["mast",-5.1,4]],
+               L:115, B:12.4, hp:1050, maxKn:37, turn:3.8, accel:.34, ammo:70, tur:3, dcp:1.2, tau:9, aa:{ range:4200, rate:.020 },
+               gun:{ n:6, cal:127, td:6, reload:5, range:12000, vel:590, rs:.0056, ls:.0028 },
+               torp:{ n:5, total:10, reload:50, spacing:110, range:9000, dm:1 } },
+  blyskawica: { c:'DD', nm:'Błyskawica', flag:'โปแลนด์', desc:'ปืน 12 ซม. 7 กระบอก (ป้อมคู่ 3 เดี่ยว 1) ความเร็วสูงสุด ต่อสู้อากาศยานแรงสมัยนั้น ตอร์ปิโด 6 ท่อ',
+               slim:1,
+               hull:[[0.5,0],[0.497,0.1],[0.495,0.136],[0.49,0.21],[0.48,0.309],[0.47,0.383],[0.45,0.494],[0.42,0.654],[0.38,0.765],[0.34,0.815],[0.3,0.852],[0.25,0.889],[0.2,0.889],[0.15,0.926],[0.1,0.926],[0.05,0.963],[0,1],[-0.05,1],[-0.1,1],[-0.15,1],[-0.2,1],[-0.25,0.963],[-0.3,0.938],[-0.35,0.889],[-0.4,0.852],[-0.43,0.88],[-0.45,0.84],[-0.47,0.753],[-0.485,0.654],[-0.495,0.6],[-0.5,0.5]],   // วัดจากแปลนจริง · ภาพเล็กและหยาบ
+               deck:[["poly",[[19.5,0],[20,4.8],[24,4.8],[27,3.5],[28.5,0]]],["poly",[[-37.5,0],[-35,3.8],[-30,4.3],[-27,3.5],[-26,0]]],["box",-23.5,6.5,2.8],["box",-11.2,5.5,2.8],["box",22,7,8],["funnel",5.0,7.4,3.2],["dot",-16.5,0,4.8],["dot",-3.2,0,4.8],["mast",19.4,5],["mast",-28.4,4]],   // dot = แท่น 40 มม. คู่ (วาดอย่างเดียว)
+               L:114, B:11.3, hp:950, maxKn:39, turn:3.6, accel:.33, ammo:70, tur:4, dcp:1.1, tau:10, aa:{ range:3800, rate:.014 },
+               gun:{ n:7, cal:120, td:4.8, reload:5, range:12000, vel:600, rs:.0060, ls:.0030 },
+               torp:{ n:3, total:6, reload:55, spacing:120, range:8000, dm:1 } },
+  z23:       { c:'DD', nm:'Z23', flag:'เยอรมนี', desc:'ปืน 15 ซม. แรงกว่าพิฆาตทั่วไป เล็งแม่น ตอร์ปิโด 8 ท่อ',
+               slim:1,
+               hull:[[0.5,0],[0.497,0.1],[0.495,0.181],[0.49,0.215],[0.48,0.257],[0.47,0.318],[0.45,0.406],[0.42,0.512],[0.38,0.63],[0.34,0.714],[0.3,0.806],[0.25,0.867],[0.2,0.924],[0.15,0.924],[0.1,0.95],[0.05,0.962],[0,0.981],[-0.05,1],[-0.1,1],[-0.15,1],[-0.2,1],[-0.25,0.962],[-0.3,0.924],[-0.35,0.848],[-0.4,0.752],[-0.43,0.73],[-0.45,0.615],[-0.47,0.524],[-0.485,0.421],[-0.485,0.421],[-0.495,0.3],[-0.5,0.12]],   // ไม่มีแปลนมุมบน: ใช้โครงตัวเรือพิฆาตเรียวของ Shimakaze · ตำแหน่งตามยาวอ่านจากภาพด้านข้าง
+               deck:[["poly",[[19,0],[19.5,3.6],[32,3.8],[32.5,3.0],[40,3.0],[40.5,0]]],["box",-17.6,10,3.4],["box",6.7,9.5,3.4],["box",-35.5,20,7.5],["funnel",-2.3,4.0,3.0],["funnel",16.4,6.0,4.0],["dot",-6.5,4.3,2.6],["mast",22,8],["mast",-33.9,4]],   // dot = แท่นปืนต่อสู้อากาศยาน 3.7 ซม. (วาดอย่างเดียว ไม่ยิงเอง)
+               L:127, B:12, hp:950, maxKn:36, turn:3.4, accel:.3, ammo:70, tur:4, dcp:1.0, tau:11, aa:{ range:3600, rate:.010 },
+               gun:{ n:4, cal:150, td:6, reload:8, range:12500, vel:580, rs:.0050, ls:.0025 },
+               torp:{ n:4, total:8, reload:55, spacing:120, range:8000, dm:1 } }  ,
+  cv:        { c:'CV', nm:'CV', flag:'ทั่วไป', slim:1, desc:'เรือบรรทุกเครื่องบิน (แบบเรียบง่าย) ปล่อยฝูงตอร์ปิโด ฝูงดิ่งพสุธา และขับไล่ CAP · ไม่มีปืนหลัก มีแค่ปืนรองกับต่อสู้อากาศยานแรง',
+               L:250, B:34, hp:5200, maxKn:30, turn:2.2, accel:.2, ammo:0, tur:0, dcp:1.5, tau:12, aa:{ range:6500, rate:.030 },
+               hull:[[0.5,0],[0.5,1],[-0.5,1],[-0.5,0]],
+               deck:[["box",0,226,2],["box",34,32,8]],
+               gun:{ n:0, cal:127, reload:5, range:12000, vel:590, rs:.0068, ls:.0034 } }
+};
+/* ตำแหน่งป้อมปืนหลัก [ระยะจากกลางลำ (ม., + = ไปทางหัวเรือ), จำนวนลำกล้องในป้อม] ตามแบบเรือจริงคร่าวๆ
+   ป้อมหน้ายิงไปท้ายเรือไม่ได้ (อับท้าย ±30°) · ป้อมท้ายยิงไปหน้าเรือไม่ได้ (อับหัว ±35°) */
+const TURRETS = {
+  yamato:     [[50, 3], [28.5, 3], [-62, 3]],
+  iowa:       [[55, 3], [35, 3], [-67, 3]],
+  montana:    [[72.6, 3], [52, 3], [-48.3, 3], [-67.8, 3]],
+  carolina:   [[52, 3], [30, 3], [-60, 3]],
+  arkansas:  [[52, 2], [39.5, 2], [-10.5, 2], [-21, 2], [-45.5, 2], [-58.2, 2]],
+  littorio:   [[55, 3], [33.5, 3], [-57.3, 3]],
+  tirpitz:    [[69, 2], [51, 2], [-56.5, 2], [-75, 2]],
+  scharnhorst: [[64.5, 3], [44.9, 3], [-67.3, 3]],
+  ulrich: [[74, 2], [54, 2], [-58, 2], [-78, 2]],
+  nelson:     [[43, 3], [23, 3], [1, 3]],
+  kgv:       [[54.7, 4], [39.6, 2], [-63.7, 4]],
+  vanguard:  [[56.2, 2], [41.9, 2], [-54.8, 2], [-69.5, 2]],
+  sovetsky:  [[65.2, 3], [40.2, 3], [-67.6, 3]],
+  alsace:    [[47.5, 4], [23.8, 4], [-76.5, 4]],
+  eugen:      [[58.6, 2], [48.4, 2], [-49, 2], [-61.5, 2]],
+  mogami:     [[65.2, 2], [50.9, 2], [41.9, 2], [-48, 2], [-58.1, 2]],
+  cleveland:  [[57.8, 3], [45.8, 3], [-43.2, 3], [-53.7, 3]],
+  agano:      [[54.1, 2], [44.9, 2], [-53, 2]],
+  atlanta:   [[52.8, 2], [44.7, 2], [35.7, 2], [-34.3, 2], [-41.8, 2], [-50.2, 2], [-22.6, 2, 5.4], [-22.6, 2, -5.4]],   // 2 ตัวท้าย = ป้อมข้างลำ [x, ลำกล้อง, y]
+  trekronor: [[47.3, 3], [-35.1, 2], [-49.6, 2]],
+  gotalejon: [[47.3, 3], [-35.1, 2], [-49.6, 2]],
+  fubuki:     [[40.7, 2], [-32.2, 2], [-41.6, 2]],
+  shimakaze:  [[40.2, 2], [-33.3, 2], [-40.7, 2]],
+  fletcher:   [[38, 1], [30.4, 1], [-20, 1], [-32.3, 1], [-40, 1]],
+  sumner:    [[39.1, 2], [29.5, 2], [-39.8, 2]],
+  blyskawica: [[39.5, 2], [32, 2], [-43.3, 2], [-48.3, 1]],
+  z23:        [[43.1, 1], [-28.6, 1], [-39, 1], [-46.5, 1]],   // Z23 ตอนสร้าง: ปืน 15 ซม. 4 กระบอก (หน้า 1 · ท้า 3),
+  cv:        []
+};
+/* ปืนรอง: mounts = [ระยะจากกลางลำ ม., ระยะจากแนวกลางลำ ม. (+ = กราบขวา, − = กราบซ้าย, 0 = กลางลำ), จำนวนลำกล้องต่อแท่น]
+   แท่นข้างลำยิงได้เฉพาะด้านของตัวเอง (ข้ามดาดฟ้าไปอีกด้านได้ไม่เกิน 20°) · กลางลำใช้มุมอับแบบป้อมหลัก
+   ตำแหน่งอิงผังเรือจริงคร่าวๆ ไม่ได้ตรงตามแบบแปลนทุกจุด */
+const SECONDARY = {
+  yamato:   { n: 6,  trav: 10, ammo: 900,  gun: { cal: 155, reload: 8, range: 13000, vel: 650, rs: .0062, ls: .0031 },     // 15.5 ซม. 2 แท่นสามกระบอกกลางลำ (หลังถอดแท่นข้างลำออกในปี 1944)
+              mounts: [[11, 0, 3], [-45.5, 0, 3]] },
+  iowa:     { n: 20, trav: 12, ammo: 2400, gun: { cal: 127, reload: 5, range: 12000, vel: 590, rs: .0068, ls: .0034 },     // 5"/38 คู่ 10 แท่น ข้างละ 5
+              mounts: [[-34.7, 9.1, 2], [-25.7, 13.0, 2], [-9.5, 8.9, 2], [-0.35, 13.1, 2], [8.6, 9.2, 2], [-34.7, -9.1, 2], [-25.7, -13.0, 2], [-9.5, -8.9, 2], [-0.35, -13.1, 2], [8.6, -9.2, 2]] },
+  montana:  { n: 20, trav: 12, ammo: 2400, gun: { cal: 127, reload: 4.5, range: 13000, vel: 610, rs: .0066, ls: .0033 },     // 5"/54 คู่ 10 แท่น ข้างละ 5
+              mounts: [[-28.0, 15.5, 2], [2.5, 15.5, 2], [31.0, 15.5, 2], [-12.2, 10.8, 2], [14.9, 10.8, 2], [-28.0, -15.5, 2], [2.5, -15.5, 2], [31.0, -15.5, 2], [-12.2, -10.8, 2], [14.9, -10.8, 2]] },
+  carolina: { n: 20, trav: 12, ammo: 2400, gun: { cal: 127, reload: 5, range: 12000, vel: 590, rs: .0068, ls: .0034 },
+              mounts: [[-29.7, 9.1, 2], [-21.9, 13.0, 2], [-14.2, 9.1, 2], [-6.0, 13.0, 2], [2.3, 9.1, 2], [-29.7, -9.1, 2], [-21.9, -13.0, 2], [-14.2, -9.1, 2], [-6.0, -13.0, 2], [2.3, -9.1, 2]] },
+  arkansas: { n: 6,  trav: 10, ammo: 900,  gun: { cal: 127, reload: 6, range: 11500, vel: 570, rs: .0070, ls: .0035 },     // 5"/51 เดี่ยว 6 กระบอก ข้างละ 3 (ตำแหน่งประมาณ: ปืนอยู่ในช่องข้างลำ มองไม่เห็นในแปลนมุมบน)
+              mounts: [[22, 12, 1], [0, 13, 1], [-30, 12.8, 1], [22, -12, 1], [0, -13, 1], [-30, -12.8, 1]] },
+  nelson:   { n: 12, trav: 10, ammo: 1800, gun: { cal: 152, reload: 8, range: 13000, vel: 600, rs: .0062, ls: .0031 },     // 15.2 ซม. คู่ 6 แท่น ข้างละ 3 อยู่ท้ายเรือตามแปลน
+              mounts: [[-73, 9.3, 2], [-65, 10.5, 2], [-56, 11.7, 2], [-73, -9.3, 2], [-65, -10.5, 2], [-56, -11.7, 2]] },
+  kgv:      { n: 16, trav: 10, ammo: 2000, gun: { cal: 133, reload: 5.5, range: 12500, vel: 600, rs: .0066, ls: .0033 },     // 13.3 ซม. (5.25") คู่ 8 แท่น ข้างละ 4
+              mounts: [[-37.8, 12.8, 2], [-25.8, 12.8, 2], [4.1, 12.8, 2], [14.5, 12.8, 2], [-37.8, -12.8, 2], [-25.8, -12.8, 2], [4.1, -12.8, 2], [14.5, -12.8, 2]] },
+  vanguard: { n: 16, trav: 10, ammo: 2000, gun: { cal: 133, reload: 5.5, range: 12500, vel: 600, rs: .0066, ls: .0033 },     // 13.3 ซม. (5.25") คู่ 8 แท่น ข้างละ 4
+              mounts: [[-35.8, 12.2, 2], [-26.3, 12.2, 2], [5.1, 12.2, 2], [15.1, 12.2, 2], [-35.8, -12.2, 2], [-26.3, -12.2, 2], [5.1, -12.2, 2], [15.1, -12.2, 2]] },
+  littorio: { n: 12, trav: 9,  ammo: 1500, gun: { cal: 152, reload: 7, range: 13500, vel: 610, rs: .0062, ls: .0031 },     // 15.2 ซม. สามกระบอก 4 แท่น ข้างละ 2
+              mounts: [[15, 11, 3], [-25, 11, 3], [15, -11, 3], [-25, -11, 3]] },
+  tirpitz:  { n: 12, trav: 9,  ammo: 1800, gun: { cal: 150, reload: 8, range: 12500, vel: 600, rs: .0060, ls: .0030 },     // 15 ซม. คู่ 6 แท่น ข้างละ 3
+              mounts: [[27, 10.3, 2], [-1, 15.0, 2], [-25.6, 14.2, 2], [27, -10.3, 2], [-1, -15.0, 2], [-25.6, -14.2, 2]] },
+  scharnhorst: { n: 12, trav: 9, ammo: 1800, gun: { cal: 150, reload: 8, range: 12500, vel: 600, rs: .0060, ls: .0030 },     // 15 ซม. คู่ 4 แท่น + เดี่ยว 4 แท่น (ตำแหน่งประมาณ: แปลนเล็ก แยกคู่/เดี่ยวไม่ชัด)
+              mounts: [[-37.5, 9.0, 2], [6.0, 11.0, 2], [-16.0, 10.8, 1], [36.0, 8.6, 1], [-37.5, -9.0, 2], [6.0, -11.0, 2], [-16.0, -10.8, 1], [36.0, -8.6, 1]] },
+  ulrich: { n: 12, trav: 9,  ammo: 1800, gun: { cal: 150, reload: 8, range: 12500, vel: 600, rs: .0060, ls: .0030 },
+         mounts: [[27, 10.3, 2], [-1, 15.0, 2], [-25.6, 14.2, 2], [27, -10.3, 2], [-1, -15.0, 2], [-25.6, -14.2, 2]] },
+  alsace:   { n: 9,  trav: 9,  ammo: 1350, gun: { cal: 152, reload: 8, range: 13500, vel: 630, rs: .0062, ls: .0031 },     // 15.2 ซม. สามกระบอก 3 แท่น กลางลำ
+              mounts: [[-65.2, 0, 3], [-55.5, 0, 3], [6.0, 0, 3]] },
+  sovetsky: { n: 12, trav: 10, ammo: 1800, gun: { cal: 152, reload: 8, range: 13500, vel: 610, rs: .0062, ls: .0031 },     // 15.2 ซม. คู่ 6 แท่น ข้างละ 3
+              mounts: [[-26.2, 14.5, 2], [-17.0, 14.5, 2], [-3.6, 14.5, 2], [-26.2, -14.5, 2], [-17.0, -14.5, 2], [-3.6, -14.5, 2]] },
+  cv:       { n: 12, trav: 12, ammo: 2000, gun: { cal: 127, reload: 5, range: 11500, vel: 590, rs: .0068, ls: .0034 },     // 5"/38 คู่ 6 แท่น ข้างละ 3
+              mounts: [[80, 17, 2], [0, 17, 2], [-80, 17, 2], [80, -17, 2], [0, -17, 2], [-80, -17, 2]] }
+};
+/* เกราะข้างลำ (มม.) · หัว/ท้ายเรือไม่มีเกราะหนา · ช่วงกลางลำ (citadel) คือส่วนที่หุ้มเกราะ เก็บกระสุนและเครื่องจักร */
+/* ทัศนวิสัย: vis = ระยะมองเห็นด้วยตา (ม.) · planeVis = ระยะที่เครื่องบินมองเห็น · torpVis = ระยะที่เห็นรอยตอร์ปิโด
+   flash = ตัวคูณระยะที่เห็นเรือซึ่งเพิ่งยิงปืน (แสงปากกระบอก) */
+const COND = { day:   { name: 'แจ่มใส',    vis: 24000, planeVis: 14000, torpVis: 14000, flash: 1, lit: 0 },
+               fog:   { name: 'หมอก',      vis: 4500,  planeVis: 7000,  torpVis: 2500,  flash: 1.6, lit: 7500 },
+               night: { name: 'กลางคืน',   vis: 6500,  planeVis: 4000,  torpVis: 2800,  flash: 3.2, lit: 16000 } };    // lit = ระยะที่เห็นเป้าที่ถูกส่องสว่าง
+const RADAR = { yamato: 10000, iowa: 22000, cv: 15000, montana: 22000, carolina: 20000, tirpitz: 16000, nelson: 15000, eugen: 14000, mogami: 0, cleveland: 18000, agano: 6000, fubuki: 0, shimakaze: 0, fletcher: 15000, z23: 0 , littorio: 8000, scharnhorst: 14000, ulrich: 16000, kgv: 18000, vanguard: 20000, arkansas: 4000, sovetsky: 12000, alsace: 15000, trekronor: 10000, gotalejon: 10000, atlanta: 18000, sumner: 16000, blyskawica: 6000};   // เรดาร์ (ม.) เห็นทุกสภาพอากาศ
+const SIZEMUL = { BB: 1.2, CL: 1, DD: .85, CV: 1.3 };                 // เรือใหญ่เห็นง่าย เรือพิฆาตเห็นยาก
+const ARMOR = { yamato: 410, iowa: 307, cv: 60, montana: 409, carolina: 305, tirpitz: 320, nelson: 356, eugen: 80, mogami: 100, cleveland: 127, agano: 60, fubuki: 14, shimakaze: 18, fletcher: 14, z23: 16 , scharnhorst: 350, ulrich: 380, kgv: 381, vanguard: 343, arkansas: 279, sovetsky: 420, alsace: 330, trekronor: 70, gotalejon: 70, atlanta: 89, sumner: 19, blyskawica: 15};
+const ARM_ENDS = { BB: 25, CL: 20, DD: 8, CV: 15 };
+const CIT = { BB: .33, CL: .28, DD: .2, CV: .3 };                    // ครึ่งความยาวของ citadel เป็นสัดส่วนของความยาวเรือ
+const SHIPS = {}, ROSTER = { BB: [], CL: [], DD: [] };
+for (const id in SHIP_DEFS) {
+  const o = SHIP_DEFS[id], T = Object.assign({}, CLASS_DEF[o.c], o, { id, code: o.nm, name: o.nm });
+  T.gun.splash = T.gun.cal * .09;
+  T.arm = { belt: ARMOR[id], ends: ARM_ENDS[o.c] }; T.cit = o.cit || CIT[o.c];
+  T.radar = RADAR[id]; T.look = o.flag === 'ญี่ปุ่น' ? 1.25 : 1; T.smoke = o.c === 'DD' ? 3 : (o.c === 'CL' ? 1 : 0); T.star = o.c === 'DD' ? 4 : (o.c === 'CL' ? 6 : 0); T.lightR = 9000;   // ญี่ปุ่นฝึกมองกลางคืนเก่ง
+  T.tw = TURRETS[id]; T.gun.n = T.tw.reduce((a, t) => a + t[1], 0); T.tur = T.tw.length;     // จำนวนลำกล้องมาจากป้อมปืนจริง
+  const gg = T.gun;
+  gg.bl = gg.cal / 1000 * (gg.cal >= 300 ? 45 : (gg.cal >= 200 ? 50 : 38));                    // ความยาวลำกล้อง (ม.)
+  gg.sp = Math.max(1.1, gg.cal / 1000 * 8);                                                     // ระยะห่างลำกล้องในป้อม
+  gg.td = gg.td || Math.min(T.B * .6, 4 + gg.cal / 1000 * 40);                                           // เส้นผ่านศูนย์กลางป้อม
+  gg.bd = Math.max(.35, gg.cal / 1000 * 1.3);
+  if (SECONDARY[id]) {
+    const sc = SECONDARY[id], sg = sc.gun;
+    sc.n = sc.mounts.reduce((a, m) => a + m[2], 0);
+    sg.splash = sg.cal * .09; sg.bl = sg.cal / 1000 * 40; sg.sp = Math.max(.9, sg.cal / 1000 * 8);
+    sg.td = Math.min(T.B * .3, 2.5 + sg.cal / 1000 * 25); sg.bd = Math.max(.3, sg.cal / 1000 * 1.2);
+    T.sec = sc;
+  }
+  SHIPS[id] = T; if (ROSTER[o.c]) ROSTER[o.c].push(id);          // CV ไม่อยู่ในรายชื่อให้เลือก (เพิ่มให้อัตโนมัติในโหมดเรือบรรทุก)
+}
+/* ความเสียหายต่อนัดตามขนาดลำกล้อง × ประเภทเป้า (เรือเล็กโดนกระสุนใหญ่ทะลุ เรือใหญ่เกราะหนาทนกระสุนเล็ก) */
+const CALS = [127, 152, 203, 380, 406, 460];
+const SDMG = { DD: [90, 120, 220, 380, 420, 500], CL: [55, 95, 190, 480, 540, 640], BB: [60, 110, 250, 650, 760, 900], CV: [55, 95, 190, 480, 540, 640] };   // ความเสียหายเมื่อกระสุน "เจาะ" เข้าไปแล้ว
+const PEN = [130, 170, 250, 650, 740, 860];                  // ความสามารถเจาะเกราะข้าง (มม.) ที่ระยะประชิด ลดลงตามระยะ
+function shellPen(cal) {
+  if (cal <= CALS[0]) return PEN[0];
+  for (let i = 0; i < CALS.length - 1; i++) if (cal <= CALS[i + 1]) return PEN[i] + (PEN[i + 1] - PEN[i]) * (cal - CALS[i]) / (CALS[i + 1] - CALS[i]);
+  return PEN[PEN.length - 1];
+}
+function shellDmg(cal, cls) {
+  const v = SDMG[cls];
+  if (cal <= CALS[0]) return v[0];
+  for (let i = 0; i < CALS.length - 1; i++) if (cal <= CALS[i + 1]) return v[i] + (v[i + 1] - v[i]) * (cal - CALS[i]) / (CALS[i + 1] - CALS[i]);
+  return v[v.length - 1];
+}
+const PREF = { DD:5500, CL:8000, BB:13000, CV:16000 };
+/* ระดับความยาก AI: ปรับทั้ง "ความเก่ง" ของระบบเล็ง (est/bias = ความคลาดเคลื่อนตอนล็อกเป้า · gain = เชื่อรายงานจุดตกแค่ไหน · qmin = รอล็อกแค่ไหนก่อนยิง · disp = ความกระจาย)
+   และการตัดสินใจ (หลบตอร์ปิโด ยิงตอร์ปิโด รวมยิงเป้าเดียวกัน เลือกกระสุน ใช้ควัน/แสง กู้ภัย หันเฉียง วางแผนเข็ม ข่าวทิศทางข้าศึก) */
+const DIFF = {
+  easy:   { name: 'ง่าย', est: 1.6, bias: 1.5, gain: .55, qmin: .72, disp: 1.2,  dodge: 1500, torpQ: .85, torpFrac: .4,  focus: false, wounded: false, smart: false, smokeHp: 0,   star: false, dcp: .75, replan: 1.5, intel: 320, airDelay: 110, airFocus: .4, capAlways: false,
+            off: { BB: Math.PI / 2, CL: Math.PI / 2, DD: Math.PI / 2, CV: Math.PI / 2 } },
+  normal: { name: 'ปกติ', est: 1,   bias: 1,   gain: 1,   qmin: .55, disp: 1,    dodge: 2400, torpQ: .7,  torpFrac: .55, focus: false, wounded: false, smart: true,  smokeHp: .7,  star: true,  dcp: 1,   replan: 1,   intel: 200, airDelay: 60, airFocus: .6, capAlways: true,
+            off: { BB: 72 * Math.PI / 180, CL: 82 * Math.PI / 180, DD: Math.PI / 2, CV: Math.PI / 2 } },
+  hard:   { name: 'ยาก',  est: .65, bias: .6,  gain: 1.15, qmin: .45, disp: .9,  dodge: 3200, torpQ: .6,  torpFrac: .7,  focus: true,  wounded: true,  smart: true,  smokeHp: .85, star: true,  dcp: 1.2, replan: .65, intel: 120, airDelay: 35, airFocus: .85, capAlways: true,
+            off: { BB: 62 * Math.PI / 180, CL: 74 * Math.PI / 180, DD: Math.PI / 2, CV: Math.PI / 2 } }
+};
+const levelOf = s => FLEET.spectate ? FLEET.diff[s.side] : (s.side === 'enemy' ? FLEET.diff.enemy : 'normal');
+const lvl = s => DIFF[s.ctl === 'ai' ? levelOf(s) : 'normal'];              // เรือที่ผู้เล่นคุม/ตามขบวนใช้ค่าปกติ
+const AIOFF = { BB: 72 * Math.PI / 180, CL: 82 * Math.PI / 180, DD: Math.PI / 2, CV: Math.PI / 2 };   // AI เรือใหญ่แล่นเฉียงเล็กน้อยเพื่อให้เกราะหนาขึ้น (ป้อมท้ายยังยิงได้)   // ระยะที่ AI ชอบ
+const TORP = { kn: 45, range: 9000, tail: 800 };   // kn = ความเร็วจริง (นอต) ค่าเริ่มต้นถ้าเรือไม่ได้ระบุ
+TORP.spd = TORP.kn * KN * SEA;                     // m/s ในเกม (เร่งด้วย SEA เท่ากับเรือ)
+const torpSpd = T => ((T && T.kn) || TORP.kn) * KN * SEA;
+const TDMG = { DD: 900, CL: 1500, BB: 2000, CV: 1700 };         // ความเสียหายต่อลูก ตามประเภทเป้า
+const PLANE = { spd:120, launch:20, near:3000, far:7500 };   // เครื่องบินทะเล: ความเร็ว ม./วิ · เวลาปล่อย · รัศมีบินวนรอบเป้า
+
+/* ───────── สถานะเกม ───────── */
+let ships = [], shells = [], fx = [], logs = [], torps = [], smokes = [], flares = [], air = [], lastDet = -9;
+const det = { ally: new Map(), enemy: new Map() }, lastContact = { ally: null, enemy: null };
+let simT = 0, ts = 0, acc = 0, selId = -1, uid = 0;
+let over = false, endAt = null, started = false, overlayOpen = false, prevTs = 2, camMode = 'off';
+const cam = { x: 0, y: 0, s: 0.015 };
+let W = 1, H = 1, dpr = 1, C = {};
+
+const $ = id => document.getElementById(id);
+const cv = $('c'), ctx = cv.getContext('2d');
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const angDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; };
+const gauss = () => { let u = 0; for (let i = 0; i < 6; i++) u += Math.random(); return (u - 3) * Math.SQRT2; };  // σ≈1 ตัดหางที่ ±4
+const w2s = (x, y) => [(x - cam.x) * cam.s + W / 2, (y - cam.y) * cam.s + H / 2];
+const s2w = (x, y) => [(x - W / 2) / cam.s + cam.x, (y - H / 2) / cam.s + cam.y];
+const sel = () => ships.find(s => s.id === selId);
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const fmtT = t => String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(Math.floor(t % 60)).padStart(2, '0');
+const r10 = v => Math.round(v / 10) * 10;
+
+function readColors() {
+  const cs = getComputedStyle(document.documentElement);
+  const g = n => cs.getPropertyValue(n).trim();
+  C = { sea1:g('--sea1'), sea2:g('--sea2'), grid:g('--grid'), label:g('--label'), ally:g('--ally'), enemy:g('--enemy'),
+        mark:g('--mark'), splash:g('--splash'), outline:g('--outline'), wake:g('--wake'), ok:g('--ok'), warn:g('--warn'),
+        bad:g('--bad'), tA:g('--tracerA'), tE:g('--tracerE'), ink:g('--ink') };
+}
+
+/* ───────── สร้างเรือ / เริ่มเกม ───────── */
+const CLS_ORDER = ['BB', 'CL', 'DD'];
+const FLEET = { cv: false, spectate: false, edit: 'ally', cond: 'day', diff: { ally: 'normal', enemy: 'normal' }, size: 6, ally: ['yamato', 'iowa', 'eugen', 'cleveland', 'fubuki', 'fletcher'], enemy: [] };
+const who = s => s.T.code + (FLEET.spectate ? (s.side === 'ally' ? ' (เขียว)' : ' (แดง)') : '');   // ชื่อเรือ (โหมดดูมีสีทีมกำกับ)
+function per() { return FLEET.size / 3; }                    // จำนวนเรือต่อประเภท (1 หรือ 2)
+function randPick(n) {
+  const out = [];
+  for (const c of CLS_ORDER) { const pool = ROSTER[c].slice(); for (let i = 0; i < n; i++) out.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]); }
+  return out;
+}
+function randEnemy() { FLEET.enemy = randPick(per()); }
+function fixList(list) {                                     // ปรับรายการเรือให้พอดีโหมด (ตัดส่วนเกิน/เติมส่วนที่ขาด)
+  const out = [];
+  for (const c of CLS_ORDER) {
+    const mine = list.filter(id => SHIPS[id].cls === c).slice(0, per());
+    for (const id of ROSTER[c]) { if (mine.length >= per()) break; if (!mine.includes(id)) mine.push(id); }
+    out.push(...mine);
+  }
+  return out;
+}
+function fixSel() { FLEET.ally = fixList(FLEET.ally); }
+randEnemy();
+const FORMS = ['line', 'column', 'screen', 'cvscreen'];
+const fleet = { mode: 'free', leader: -1, off: {}, cap: Infinity };   // สถานะการสั่งกองเรือ
+
+/* ───────── ป้อมปืน ───────── */
+const relD = (u, rel) => u.dom === 'pos' ? (rel < 0 ? rel + 2 * Math.PI : rel) : rel;
+const canBear = (u, rel) => { const r = relD(u, rel); return r >= u.lo && r <= u.hi; };
+function mkTurrets(T) {
+  const r0 = Math.random() * 5;
+  return T.tw.map(([x, nb, y = 0]) => {   // ไม่ใส่ y = ป้อมกลางลำ · ใส่ y = ป้อมข้างลำ
+    const fwd = x > 0, A = (T.arc || 150) * DEG;
+    const u = { x, y, nb, ok: true, rl: r0, ld: T.cls === 'DD' ? 'HE' : 'AP', tol: T.tol * DEG };
+    if (y) return Object.assign(u, { dom: 'sym', lo: (y > 0 ? -20 : -160) * DEG, hi: (y > 0 ? 160 : 20) * DEG, ang: 0 });
+    return Object.assign(u, { dom: fwd ? 'sym' : 'pos', lo: fwd ? -A : 35 * DEG, hi: fwd ? A : 325 * DEG, ang: fwd ? 0 : Math.PI });
+  });
+}
+function mkSec(T) {
+  if (!T.sec) return [];
+  const groups = {};
+  T.sec.mounts.forEach(([x, y, nb]) => {
+    const key = y > 0 ? 'R' : (y < 0 ? 'L' : 'C'), fwd = x > 0;
+    const u = { x, y, nb, ok: true, rl: Math.random() * 4, tol: 4 * DEG };
+    if (y !== 0) Object.assign(u, { dom: 'sym', lo: (y > 0 ? -20 : -160) * DEG, hi: (y > 0 ? 160 : 20) * DEG, ang: 0, stow: 0 });
+    else Object.assign(u, { dom: fwd ? 'sym' : 'pos', lo: fwd ? -150 * DEG : 35 * DEG, hi: fwd ? 150 * DEG : 325 * DEG, ang: fwd ? 0 : Math.PI, stow: fwd ? 0 : Math.PI });
+    (groups[key] = groups[key] || { id: key, mounts: [], tgt: null, f: null, t: 0 }).mounts.push(u);
+  });
+  return Object.values(groups);
+}
+function mkShip(id, side, x, y, hdg) {
+  const T = SHIPS[id], type = T.cls;
+  return { id: uid++, sid: id, type, side, T, x, y, hdg, spd: T.maxKn * KN * SEA * .66, ordSpd: .66, wp: null, turnRate: 0,
+           ctl: side === 'enemy' ? 'ai' : 'manual', stance: 'norm',
+           hp: T.hp, alive: true, turs: mkTurrets(T), ammo: T.ammo * T.gun.n, sec: mkSec(T), sammo: T.sec ? T.sec.ammo : 0, ammoType: T.cls === 'DD' ? 'HE' : 'AP', ammoAuto: true, ammoT: 0,
+           lostT: 0, flashT: -99, smokeLeft: T.smoke, smokeCd: 0, smokeUntil: -1, smokeT: 0, starLeft: T.star, starCd: 0, lightOn: false, litUntil: -1, tgt: null, fc: null, auto: true,
+           salvoNo: 0, lastRep: null, trail: [], trailT: 0, autoAdj: true,
+           torps: T.torp ? T.torp.total : 0, torpReload: 12,
+           dmg: { fires: 0, leaks: 0, flood: 0, tur: T.tur, engine: 1, rudder: 1 }, dc: { mode: 'auto', pf: 0, pl: 0, pr: 0 },
+           plane: T.plane ? { st: 'hangar', x: x, y: y, hdg: 0, t: 0, mode: 'transit', orbit: (side === 'enemy' && Math.random() < .5) ? 'far' : 'near' } : null,
+           ai: { t: Math.random() * 8, nextPick: 0, nextFocus: 0, zig: 0, side: Math.random() < .5 ? -1 : 1 } };
+}
+
+/* ตำแหน่งตั้งต้น (ฝั่งเรา): ประจัญบาน 2 ลำอยู่หลัง ลาดตระเวนกลาง พิฆาตหน้า · ศัตรูสลับด้านตรงข้าม */
+const FORM = [[-1800, 10500], [1800, 10500], [-4200, 9500], [4200, 9500], [-6500, 8300], [6500, 8300]];
+const FORM3 = [[0, 10500], [3200, 9500], [-3200, 8500]];
+function newGame() {
+  ships = []; shells = []; fx = []; logs = []; torps = []; smokes = []; flares = []; air = []; det.ally.clear(); det.enemy.clear(); lastContact.ally = lastContact.enemy = null; lastDet = -9; simT = 0; uid = 0; over = false; endAt = null; acc = 0;
+  const form = FLEET.size === 3 ? FORM3 : FORM;
+  const CVP = [0, 12200], AL = FLEET.cv ? FLEET.ally.concat('cv') : FLEET.ally, EN = FLEET.cv ? FLEET.enemy.concat('cv') : FLEET.enemy;
+  AL.forEach((id, i) => { const p = form[i] || CVP; ships.push(mkShip(id, 'ally', p[0], p[1], -Math.PI / 2)); });
+  EN.forEach((id, i) => { const p = form[i] || CVP; ships.push(mkShip(id, 'enemy', -p[0], -p[1], Math.PI / 2)); });
+  ships.forEach(q => { if (q.T.cls === 'CV') initAir(q); });
+  $('panel').classList.toggle('cvmode', FLEET.cv && !FLEET.spectate);
+  $('panel').classList.remove('airpg', 'syspg', 'fleetpg');
+  document.querySelectorAll('.pgsw button').forEach(b => b.classList.toggle('on', b.dataset.p === 'ship'));
+  selId = ships[0].id; fleet.mode = 'free'; fleet.off = {}; fleet.cap = Infinity; fleet.leader = selId;
+  $('panel').classList.toggle('spec', !!FLEET.spectate);
+  if (FLEET.spectate) ships.filter(s => s.side === 'ally').forEach(s => { s.ctl = 'ai'; s.stance = 'norm'; });
+  ships.forEach(s => { if (s.ctl === 'ai' && !lvl(s).smart) s.ammoAuto = false; });      // ระดับง่าย: AI ไม่รู้จักสลับชนิดกระสุน
+  camMode = FLEET.spectate ? 'all' : 'off'; updateCamUI();
+  updateDetection(); lastDet = simT;
+  buildTabs(); fitAll();
+}
+
+function fitTarget(maxS) {
+  const a = ships.filter(s => s.alive);
+  if (!a.length) return null;
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+  a.forEach(s => { x0 = Math.min(x0, s.x); x1 = Math.max(x1, s.x); y0 = Math.min(y0, s.y); y1 = Math.max(y1, s.y); });
+  return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, s: clamp(Math.min(W / (x1 - x0 + 6000), H / (y1 - y0 + 6000)), SMIN, maxS) };
+}
+function fitAll() { const t = fitTarget(.25); if (t) { cam.x = t.x; cam.y = t.y; cam.s = t.s; } }
+function camUpdate(rdt) {                                    // โหมดดู: กล้องตามเรือ/เก็บทั้งสนามแบบนุ่มนวล
+  if (!FLEET.spectate || camMode === 'off' || ptr.size) return;
+  const k = Math.min(1, rdt * 2.5);
+  if (camMode === 'ship') { const s = sel(); if (s) { cam.x += (s.x - cam.x) * k; cam.y += (s.y - cam.y) * k; } }
+  else { const t = fitTarget(.05); if (t) { cam.x += (t.x - cam.x) * k; cam.y += (t.y - cam.y) * k; cam.s *= Math.pow(t.s / cam.s, k); } }
+}
+function updateCamUI() { document.querySelectorAll('#ctlSpec [data-cam]').forEach(b => b.classList.toggle('on', b.dataset.cam === camMode)); }
+function focusTarget() {
+  const s = sel(); if (!s || !s.tgt || !s.tgt.alive) { toast('ยังไม่มีเป้าหมายให้โฟกัส'); return; }
+  cam.x = s.tgt.x; cam.y = s.tgt.y; cam.s = .09;
+}
+
+/* ───────── การเคลื่อนที่ ───────── */
+function maxSpd(s) { const b = baseSpd(s); return (s.id === fleet.leader && FORMS.includes(fleet.mode)) ? Math.min(b, fleet.cap) : b; }
+function baseSpd(s) { const f = s.hp / s.T.hp; return s.T.maxKn * KN * SEA * (f < .5 ? .5 + f : 1) * (.35 + .65 * s.dmg.engine) * (1 - .55 * s.dmg.flood); }
+
+function moveShip(s, dt) {
+  let want = s.hdg;
+  if (s.wp) {
+    const dx = s.wp.x - s.x, dy = s.wp.y - s.y;
+    if (Math.hypot(dx, dy) < 400) s.wp = null; else want = Math.atan2(dy, dx);
+  }
+  const ms = maxSpd(s);
+  const wmax = s.T.turn * DEG * SEA * (.3 + .7 * s.dmg.rudder) * (1 - .3 * s.dmg.flood) * clamp(s.spd / (ms * .5 + .01), .25, 1);
+  const dh = clamp(angDiff(want, s.hdg), -wmax * dt, wmax * dt);
+  s.hdg += dh; s.turnRate = dh / dt;
+  const target = s.ordSpd * ms;
+  s.spd += clamp(target - s.spd, -s.T.accel * SEA * dt * 1.6, s.T.accel * SEA * dt);
+  s.x += Math.cos(s.hdg) * s.spd * dt; s.y += Math.sin(s.hdg) * s.spd * dt;
+  if (Math.abs(s.x) > WORLD.x) { s.x = clamp(s.x, -WORLD.x, WORLD.x); s.spd *= .98; }
+  if (Math.abs(s.y) > WORLD.y) { s.y = clamp(s.y, -WORLD.y, WORLD.y); s.spd *= .98; }
+}
+
+/* ───────── การตรวจจับ ───────── */
+const cond = () => COND[FLEET.cond];
+function segDist(px, py, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+  const t = l2 ? clamp(((px - ax) * dx + (py - ay) * dy) / l2, 0, 1) : 0;
+  return Math.hypot(px - (ax + dx * t), py - (ay + dy * t));
+}
+function smokeBlocks(ox, oy, tx, ty) {                       // ควันบังสายตา (บังเรดาร์ไม่ได้)
+  for (const p of smokes) if (simT < p.t0 + p.dur && segDist(p.x, p.y, ox, oy, tx, ty) < p.r) return true;
+  return false;
+}
+/* เรือแต่ละทีมแชร์ข้อมูลที่เห็นกันหมด: เห็นด้วยตา (ระยะขึ้นกับสภาพอากาศ ขนาดเรือ) / เป้าที่ถูกส่องสว่าง (ลูกส่องสว่าง ไฟฉาย) /
+   เรือที่เพิ่งยิงปืนหรือเปิดไฟฉาย (แสงเปิดเผยตำแหน่ง) / เรดาร์ / เครื่องบินสอดแนม · how = วิธีที่ตรวจจับได้ */
+const isLit = e => simT < e.litUntil || flares.some(f => simT < f.t0 + f.dur && Math.hypot(f.x - e.x, f.y - e.y) < f.r);
+function updateDetection() {
+  const C0 = cond(), night = FLEET.cond === 'night';
+  for (const o of ships) {                                     // ไฟฉาย: ส่องเป้าในระยะ แต่เปิดเผยตัวเอง
+    if (!o.alive || !o.lightOn || FLEET.cond === 'day') continue;
+    o.flashT = Math.max(o.flashT, simT + 1);
+    if (o.tgt && o.tgt.alive && dist(o, o.tgt) <= o.T.lightR) o.tgt.litUntil = simT + 1;
+  }
+  for (const side of ['ally', 'enemy']) {
+    const obs = ships.filter(o => o.alive && o.side === side);
+    for (const e of ships) {
+      if (!e.alive || e.side === side) continue;
+      const lit = C0.lit > 0 && isLit(e);
+      let how = null;
+      for (const o of obs) {
+        const d = dist(o, e);
+        if (o.T.radar && d <= o.T.radar) { how = 'radar'; break; }
+        const base = C0.vis * SIZEMUL[e.type] * (night ? o.T.look : 1);
+        if (d <= base && !smokeBlocks(o.x, o.y, e.x, e.y)) { how = 'vis'; break; }
+        if (lit && d <= C0.lit * SIZEMUL[e.type] && !smokeBlocks(o.x, o.y, e.x, e.y)) { how = 'lit'; break; }
+        if (simT < e.flashT && d <= base * C0.flash && !smokeBlocks(o.x, o.y, e.x, e.y)) { how = 'flash'; break; }
+        const p = o.plane;
+        if (p && p.st === 'air' && Math.hypot(p.x - e.x, p.y - e.y) <= C0.planeVis * SIZEMUL[e.type]) { how = 'plane'; break; }
+      }
+      if (how) det[side].set(e.id, { t: simT, x: e.x, y: e.y, how });
+    }
+  }
+}
+function known(side, t) { const d = det[side].get(t.id); return !!d && simT - d.t < .7; }
+const canSee = s => FLEET.spectate || s.side === 'ally' || known('ally', s);
+function torpSeen(q, side) { const r = cond().torpVis; return ships.some(o => o.alive && o.side === side && Math.hypot(o.x - q.x, o.y - q.y) <= r); }
+/* ลูกส่องสว่าง: ยิงไปที่เป้า (หรือจุดที่เห็นล่าสุด) ระเบิดเหนือพื้นที่ ส่องสว่างวงกว้าง 45 วินาที · คนยิงก็ถูกเห็นจากแสงปากกระบอก */
+function fireStar(s) {
+  if (!s.T.star) return 'no';
+  if (FLEET.cond === 'day') return 'day';
+  if (s.starLeft <= 0) return 'out';
+  if (s.starCd > 0) return 'wait';
+  const g = s.T.gun; let x, y;
+  if (s.tgt && s.tgt.alive && s.fc) { const a = aimPoint(s, false); x = a.x; y = a.y; }
+  else {
+    let best = null, bd = g.range;
+    for (const e of ships) {
+      if (!e.alive || e.side === s.side) continue;
+      const d0 = det[s.side].get(e.id); if (!d0 || simT - d0.t > 25) continue;
+      const d = Math.hypot(d0.x - s.x, d0.y - s.y); if (d < bd) { bd = d; best = d0; }
+    }
+    if (!best) return 'none';
+    x = best.x; y = best.y;
+  }
+  const range = Math.hypot(x - s.x, y - s.y);
+  if (range > g.range) return 'range';
+  x += gauss() * 250; y += gauss() * 250;
+  s.starLeft--; s.starCd = 10; s.flashT = simT + 8;
+  const mx = s.x + Math.cos(s.hdg) * s.T.L * .2, my = s.y + Math.sin(s.hdg) * s.T.L * .2;
+  shells.push({ sal: { shooter: s }, star: true, x0: mx, y0: my, lx: x, ly: y, t0: simT, tf: range / g.vel + 3, side: s.side });
+  fx.push({ k: 'flash', x: mx, y: my, t0: simT, dur: .7, r: 8, side: s.side });
+  return 'ok';
+}
+function startSmoke(s) {
+  if (!s.T.smoke || s.smokeLeft <= 0 || s.smokeCd > 0 || simT < s.smokeUntil) return false;
+  s.smokeLeft--; s.smokeUntil = simT + 45; s.smokeCd = 100; s.smokeT = 0; return true;
+}
+function smokeUpdate(s, dt) {
+  if (s.smokeCd > 0) s.smokeCd -= dt;
+  if (simT < s.smokeUntil) {
+    s.smokeT -= dt;
+    if (s.smokeT <= 0) { s.smokeT = 2; smokes.push({ x: s.x - Math.cos(s.hdg) * 70, y: s.y - Math.sin(s.hdg) * 70, r: 230, t0: simT, dur: 110 }); }
+  }
+}
+/* AI ไม่เห็นศัตรู = ไล่ไปจุดที่เห็นล่าสุด หรือออกค้นหากลางสนาม */
+function aiContact(s) {
+  let best = null, bd = 1e12;
+  for (const e of ships) { if (!e.alive || e.side === s.side || !known(s.side, e)) continue; const d = dist(s, e); if (d < bd) { bd = d; best = e; } }
+  if (best) { lastContact[s.side] = { x: best.x, y: best.y, t: simT }; return best; }
+  const lc = lastContact[s.side];
+  if (lc && simT - lc.t < 150 && Math.hypot(lc.x - s.x, lc.y - s.y) > 2500) return lc;
+  const intel = (lc ? simT - lc.t : simT) > lvl(s).intel;               // หาไม่เจอนานเกิน 200 วิ = ได้ข่าวทิศทางข้าศึกคร่าวๆ ทางวิทยุ (คลาดเคลื่อน ±2.5 กม.)
+  if (!s.ai.search || simT > s.ai.searchT || Math.hypot(s.ai.search.x - s.x, s.ai.search.y - s.y) < 1500 || s.ai.intel !== intel) {
+    if (intel) {
+      const en = ships.filter(e => e.alive && e.side !== s.side);
+      const cx = en.reduce((a, e) => a + e.x, 0) / (en.length || 1), cy = en.reduce((a, e) => a + e.y, 0) / (en.length || 1);
+      s.ai.search = { x: clamp(cx + (Math.random() - .5) * 5000, -14000, 14000), y: clamp(cy + (Math.random() - .5) * 5000, -14000, 14000) }; s.ai.searchT = simT + 60;
+    } else { s.ai.search = { x: (Math.random() - .5) * 9000, y: (Math.random() - .5) * 6000 }; s.ai.searchT = simT + 90; }
+    s.ai.intel = intel;
+  }
+  return s.ai.search;
+}
+function nearestEnemy(s) {
+  let best = null, bd = 1e12;
+  for (const e of ships) { if (!e.alive || e.side === s.side) continue; const d = dist(s, e); if (d < bd) { bd = d; best = e; } }
+  return best;
+}
+
+function dodge(s) {                                          // เห็นรอยตอร์ปิโดที่จะโดนในระยะ 2.4 กม. → หันหัวเรือเข้าหามัน
+  const th = torpThreat(s, 70, lvl(s).dodge);
+  if (!th) return false;
+  const w = Math.atan2(-th.q.vy, -th.q.vx);
+  s.wp = { x: s.x + Math.cos(w) * 4000, y: s.y + Math.sin(w) * 4000 }; s.ordSpd = 1; s.ai.t = 0;
+  return true;
+}
+const STANCE_NAME = { free: 'อิสระ', line: 'หน้ากระดาน', column: 'แถวเรียง', screen: 'ล้อมกรอบ', cvscreen: 'ล้อมเรือบรรทุก', aggr: 'บุก', norm: 'คุมระยะ', retreat: 'ถอย' };
+function aiMove(s, dt) {
+  if (dodge(s)) return;
+  const tg = (s.tgt && s.tgt.alive) ? s.tgt : aiContact(s);
+  const src = tg.id !== undefined ? 'k' : 'p';
+  if (s.ai.src !== src) { s.ai.src = src; s.ai.t = 0; }       // เปลี่ยนจากค้นหาเป็นเจอศัตรู (หรือกลับกัน) = วางแผนเข็มใหม่ทันที
+  s.ai.t -= dt;
+  if (s.ai.t <= 0 || s.ai.want === undefined) {               // วางแผนเข็มใหม่แล้วแล่นตรงตามเข็มนั้น (เรือรบจริงไม่แล่นส่ายไปมา)
+    const dx = tg.x - s.x, dy = tg.y - s.y, d = Math.hypot(dx, dy), base = Math.atan2(dy, dx);
+    const zig = (Math.random() < .5 ? -1 : 1) * (.03 + Math.random() * .1);
+    let nw, spd;
+    if (src === 'p' && s.stance !== 'retreat') { nw = base + zig * .5; spd = .85; s.ai.t = 12; }   // ยังไม่เห็นศัตรู: มุ่งตรงไปยังจุดค้นหา ไม่วนรอบ
+    else if (s.stance === 'retreat') { nw = base + Math.PI + zig; spd = 1; s.ai.t = 8; }
+    else {
+      const pref = PREF[s.type] * (s.stance === 'aggr' ? .55 : 1);
+      const k = clamp((pref - d) / (pref * .35), -1, 1);      // -1 เข้าหา · 0 แล่นขนาน · +1 ถอยออก
+      nw = base + s.ai.side * (lvl(s).off[s.type] + k * Math.PI * .4) + zig;
+      spd = k > .2 ? 1 : (k < -.2 ? .9 : .75); s.ai.t = (30 + Math.random() * 20) * lvl(s).replan;
+    }
+    s.ai.want = s.ai.want === undefined ? nw : s.ai.want + clamp(angDiff(nw, s.ai.want), -25 * DEG, 25 * DEG);   // เปลี่ยนเข็มทีละน้อย
+    s.ai.spd = spd;
+  }
+  let want = s.ai.want;
+  if (Math.abs(s.x) > WORLD.x - 3500 || Math.abs(s.y) > WORLD.y - 3500) {
+    const inward = Math.atan2(-s.y, -s.x);
+    if (Math.abs(angDiff(want, inward)) > Math.PI / 2) { want = inward; s.ai.want = inward; }
+  }
+  s.wp = { x: s.x + Math.cos(want) * 6000, y: s.y + Math.sin(want) * 6000 };
+  s.ordSpd = s.ai.spd;
+}
+
+/* ───────── สั่งกองเรือ ───────── */
+/* ช่องประจำที่ในขบวน [ข้างหน้า, ขวา] เป็นเมตร เทียบกับจุดกึ่งกลาง · ผู้นำคือจุดอ้างอิง */
+const SLOTS = {
+  line:   { 6: { DD: [[0, -5000], [0, 5000]], CL: [[0, -3000], [0, 3000]], BB: [[0, -1000], [0, 1000]] },
+            3: { DD: [[0, -2400]], BB: [[0, 0]], CL: [[0, 2400]] } },
+  column: { 6: { DD: [[3750, 0], [2250, 0]], CL: [[750, 0], [-750, 0]], BB: [[-2250, 0], [-3750, 0]] },
+            3: { DD: [[2400, 0]], CL: [[0, 0]], BB: [[-2400, 0]] } },
+  screen: { 6: { DD: [[3600, -2600], [3600, 2600]], CL: [[0, -3800], [0, 3800]], BB: [[-1800, -1100], [-1800, 1100]] },
+            3: { DD: [[3200, 0]], CL: [[-300, -3000]], BB: [[-1800, 1500]] } },
+  cvscreen: { 6: { CV: [[0, 0]], CL: [[1900, -1900], [-1900, 1900]], DD: [[3600, 2800], [3600, -2800]], BB: [[-2800, -2000], [-2800, 2000]] },     // เรือบรรทุกอยู่กลาง ลาดตระเวนวงใน พิฆาตวงนอก
+              3: { CV: [[0, 0]], CL: [[1900, 0]], DD: [[0, 3600]], BB: [[-2800, -1600]] } }
+};
+const allies = () => ships.filter(s => s.side === 'ally' && s.alive);
+function pickLeader(lead) {
+  const A = allies(), sl = sel();
+  return A.find(x => x.id === lead) || ((sl && sl.alive && sl.side === 'ally') ? sl : A[0]);
+}
+function setFree() { allies().forEach(s => { s.ctl = 'manual'; }); fleet.mode = 'free'; fleet.off = {}; }
+function setFormation(type, lead) {
+  const L = pickLeader(lead); if (!L) return null;
+  const A = allies(), table = SLOTS[type][FLEET.size], c = Math.cos(L.hdg), sn = Math.sin(L.hdg);
+  fleet.leader = L.id; fleet.mode = type; fleet.off = {};
+  const rel = q => { const dx = q.x - L.x, dy = q.y - L.y; return [dx * c + dy * sn, -dx * sn + dy * c]; };
+  const slotOf = {};
+  for (const cls of ['BB', 'CL', 'DD', 'CV']) {                // จับคู่เรือกับช่อง: เอาช่องที่ใกล้ตำแหน่งปัจจุบันที่สุด
+    const free = (table[cls] || []).slice();
+    const group = A.filter(q => q.type === cls).sort((p, q) => rel(p)[1] - rel(q)[1]);
+    for (const q of group) {
+      const r = rel(q); let bi = -1, bd = 1e12;
+      free.forEach((sl, i) => { const d = Math.hypot(sl[0] - r[0], sl[1] - r[1]); if (d < bd) { bd = d; bi = i; } });
+      if (bi >= 0) slotOf[q.id] = free.splice(bi, 1)[0];
+    }
+  }
+  const ls = slotOf[L.id] || [0, 0];
+  for (const q of A) {
+    const sl = slotOf[q.id];
+    if (q.id === L.id || !sl) { q.ctl = 'manual'; continue; }
+    q.ctl = 'form'; fleet.off[q.id] = [sl[0] - ls[0], sl[1] - ls[1]];
+  }
+  return L;
+}
+function setStance(st, lead) {
+  const L = pickLeader(lead); if (!L) return null;
+  fleet.leader = L.id; fleet.mode = st; fleet.off = {};
+  for (const q of allies()) { if (q.id === L.id) { q.ctl = 'manual'; continue; } q.ctl = 'ai'; q.stance = st; q.ai.t = 0; }
+  return L;
+}
+function release(s) { if (s.ctl !== 'manual') { s.ctl = 'manual'; toast(`${s.T.code} คุมเอง — ออกจากขบวน/AI แล้ว`); } }
+function fleetCheck() {                                      // ผู้นำจม → ลำอื่นขึ้นเป็นผู้นำแทน
+  if (fleet.mode === 'free') return;
+  const L = ships.find(x => x.id === fleet.leader);
+  if (L && L.alive) return;
+  const n = allies()[0]; if (!n) return;
+  if (FORMS.includes(fleet.mode)) setFormation(fleet.mode, n.id); else setStance(fleet.mode, n.id);
+  addLog(`ผู้นำจม — ${n.T.code} รับหน้าที่ผู้นำ`, 'info');
+}
+/* ผู้ตามรักษาที่ในขบวนตามผู้นำ: ล็อกจุดประจำที่ แล้วเร่ง/ผ่อนความเร็วตามระยะที่หลุด */
+function formMove(s) {
+  const L = ships.find(x => x.id === fleet.leader), o = fleet.off[s.id];
+  if (!L || !L.alive || !o) return;
+  if (dodge(s)) return;
+  const c = Math.cos(L.hdg), sn = Math.sin(L.hdg);
+  const px = L.x + c * o[0] - sn * o[1], py = L.y + sn * o[0] + c * o[1];
+  const ex = px - s.x, ey = py - s.y, d = Math.hypot(ex, ey), al = Math.cos(angDiff(Math.atan2(ey, ex), s.hdg));
+  s.wp = { x: px + c * 1500, y: py + sn * 1500 };
+  const ms = maxSpd(s);
+  let v = L.spd + clamp(d * al * .05, -L.spd * .7, ms);      // จุดประจำที่อยู่ข้างหน้าในทิศที่หันอยู่ = เร่ง · อยู่ข้างหลัง = ผ่อน
+  s.ordSpd = clamp(v / ms, .1, 1);
+}
+
+/* ───────── ระบบควบคุมการยิง ───────── */
+function setTarget(s, t) {
+  if (s.tgt === t) return;
+  s.tgt = t;
+  if (!t) { s.fc = null; return; }
+  const tvx = Math.cos(t.hdg) * t.spd, tvy = Math.sin(t.hdg) * t.spd;
+  /* vx,vy = ความเร็วเป้าที่คอมพิวเตอร์ "เดา" (เริ่มคลาดเคลื่อน แล้วค่อยๆ เรียนรู้)
+     bR,bL = ความคลาดเคลื่อนระยะ/ทิศที่คนยิงไม่รู้ (สัดส่วนของระยะ)
+     cR,cL = ค่าปรับที่ผู้เล่น/ผู้สังเกตการณ์ใส่เข้าไป */
+  const L = lvl(s), bm = ((FLEET.cond !== 'day' && !s.T.radar) ? 1.6 : 1) * L.bias;   // ไม่มีเรดาร์ในหมอก/ค่ำ = ระยะที่เดาคลาดเคลื่อนมากขึ้น
+  s.fc = { vx: tvx + gauss() * 7 * L.est, vy: tvy + gauss() * 7 * L.est, bR: gauss() * .015 * bm, bL: gauss() * .006 * bm, cR: 0, cL: 0 };
+  s.lastRep = null;
+}
+
+function fcUpdate(s, dt) {
+  const t = s.tgt; if (!t) return;
+  if (!t.alive) { s.tgt = null; s.fc = null; return; }
+  const f = s.fc, k = 1 - Math.exp(-dt / (s.T.tau * ((FLEET.cond !== 'day' && !s.T.radar) ? 1.5 : 1)));
+  f.vx += (Math.cos(t.hdg) * t.spd - f.vx) * k;
+  f.vy += (Math.sin(t.hdg) * t.spd - f.vy) * k;
+}
+function lockQ(s) {
+  const t = s.tgt, f = s.fc; if (!t || !f) return 0;
+  const ex = Math.cos(t.hdg) * t.spd - f.vx, ey = Math.sin(t.hdg) * t.spd - f.vy;
+  return clamp(1 - Math.hypot(ex, ey) / 7, 0, 1);
+}
+function lead(s, t) {
+  const g = s.T.gun, f = s.fc;
+  let tf = dist(s, t) / g.vel, px = t.x, py = t.y;
+  for (let i = 0; i < 4; i++) { px = t.x + f.vx * tf; py = t.y + f.vy * tf; tf = Math.hypot(px - s.x, py - s.y) / g.vel; }
+  return { x: px, y: py, tf };
+}
+/* จุดเล็ง = ตำแหน่งนำหน้าเป้า + ค่าปรับ (+ ความคลาดเคลื่อนที่ซ่อนอยู่ ถ้า withBias) */
+function aimPoint(s, withBias) {
+  const t = s.tgt, f = s.fc, L = lead(s, t);
+  const dx = t.x - s.x, dy = t.y - s.y, d = Math.hypot(dx, dy) || 1;
+  const ux = dx / d, uy = dy / d, rx = -uy, ry = ux;
+  const cR = f.cR + (withBias ? f.bR * d : 0), cL = f.cL + (withBias ? f.bL * d : 0);
+  return { x: L.x + ux * cR + rx * cL, y: L.y + uy * cR + ry * cL, ux, uy, rx, ry, tf: L.tf };
+}
+
+const TW = { BB: .6, CL: .8, DD: 1, CV: .9 };
+function aiPick(s) {                                            // มีตอร์ปิโดเหลือ = ถ่วงน้ำหนักไปทางเรือใหญ่
+  const g = s.T.gun, tm = s.T.torp && s.torps > 0, L = lvl(s);
+  let best = null, bd = 1e12;
+  for (const e of ships) {
+    if (!e.alive || e.side === s.side || !known(s.side, e)) continue;
+    const d = dist(s, e); if (d > g.range) continue;
+    let sc = tm ? d * TW[e.type] : d;
+    if (L.focus && focusedBy(s, e)) sc *= .6;                  // ระดับยาก: รวมยิงเป้าที่เพื่อนยิงอยู่
+    if (L.wounded) sc *= .55 + .45 * (e.hp / e.T.hp);          // และเลือกเรือที่บาดเจ็บก่อน
+    if (sc < bd) { bd = sc; best = e; }
+  }
+  return best;
+}
+const focusedBy = (s, e) => ships.some(a => a !== s && a.alive && a.side === s.side && a.ctl === 'ai' && a.tgt === e);
+function autoTarget(s) {
+  const g = s.T.gun;
+  if (s.tgt && s.tgt.alive) {
+    if (s.ctl === 'ai') {
+      if (dist(s, s.tgt) > g.range * 1.25) { s.tgt = null; s.fc = null; }
+      else {
+        if (s.T.torp && s.torps > 0 && s.tgt.type === 'DD' && simT >= s.ai.nextPick) {
+          s.ai.nextPick = simT + 20;
+          const b = aiPick(s); if (b && b.type !== 'DD') setTarget(s, b);
+        }
+        if (lvl(s).focus && simT >= s.ai.nextFocus) {              // ระดับยาก: ย้ายไปรวมยิงเป้าเดียวกับเพื่อน
+          s.ai.nextFocus = simT + 15;
+          const b = aiPick(s); if (b && b !== s.tgt && focusedBy(s, b) && !focusedBy(s, s.tgt)) setTarget(s, b);
+        }
+        return;
+      }
+    } else return;
+  }
+  if (s.ctl === 'ai') { const b = aiPick(s); if (b) setTarget(s, b); return; }
+  let best = null, bd = g.range;
+  for (const e of ships) { if (!e.alive || e.side === s.side || !known(s.side, e)) continue; const d = dist(s, e); if (d < bd) { bd = d; best = e; } }
+  if (best) setTarget(s, best);
+}
+
+function muzzle(s, u, j, gun) {                               // ตำแหน่งปากลำกล้อง (โลก) ของลำกล้องที่ j ในป้อม u
+  const g = gun || s.T.gun, c = Math.cos(s.hdg), sn = Math.sin(s.hdg);
+  const px = s.x + c * u.x - sn * u.y, py = s.y + sn * u.x + c * u.y;
+  const d = s.hdg + u.ang, dc = Math.cos(d), ds = Math.sin(d), off = (j - (u.nb - 1) / 2) * g.sp;
+  return [px + dc * g.bl - ds * off, py + ds * g.bl + dc * off];
+}
+/* ปากกระบอกบนหน้าจอ = ปลายลำกล้องที่ drawMount วาดจริง (ตอนซูมออกเรือถูกวาดใหญ่กว่าจริง ตำแหน่งโลกจึงไม่ตรงกับโมเดล) */
+function muzzlePx(s, u, j, gun, small) {
+  const g = gun || s.T.gun, Lp = Math.max(s.T.L * cam.s, s.T.minPx), k = Lp / s.T.L;
+  const len = Math.max(g.bl * k, small ? 1.8 : 2.6), off = (j - (u.nb - 1) / 2) * g.sp * k;
+  const ca = Math.cos(u.ang), sa = Math.sin(u.ang), lx = u.x * k + ca * len - sa * off, ly = u.y * k + sa * len + ca * off;
+  const c = Math.cos(s.hdg), sn = Math.sin(s.hdg), [sx, sy] = w2s(s.x, s.y);
+  return [sx + c * lx - sn * ly, sy + sn * lx + c * ly];
+}
+function launchShell(sh) {                                   // กระสุนออกจริง: เอาตำแหน่งปากกระบอก ณ ตอนนี้ (เรือเคลื่อนที่ไปแล้วระหว่างรอคิวยิง) + จำส่วนต่างจากโมเดลที่วาดไว้
+  sh.on = 1;
+  if (!sh.s) return;
+  [sh.x0, sh.y0] = muzzle(sh.s, sh.u, sh.j, sh.gn);
+  const [mx, my] = muzzlePx(sh.s, sh.u, sh.j, sh.gn, sh.sec), [wx, wy] = w2s(sh.x0, sh.y0);
+  sh.dx = mx - wx; sh.dy = my - wy;
+}
+function updateTurrets(s, dt) {                              // ป้อมหมุนตามจุดเล็ง (ไม่มีเป้า = กลับท่าเก็บ)
+  const tr = s.T.trav * DEG * dt;
+  let rel = null;
+  if (s.tgt && s.tgt.alive && s.fc) { const a = aimPoint(s, true); rel = angDiff(Math.atan2(a.y - s.y, a.x - s.x), s.hdg); }
+  for (const u of s.turs) {
+    if (u.rl > 0) { u.rl -= dt; if (u.rl <= 0) u.ld = s.ammoType; }       // บรรจุชนิดกระสุนที่เลือกไว้ ณ ตอนบรรจุเสร็จ
+    if (!u.ok) continue;
+    const want = rel === null ? (u.dom === 'pos' ? Math.PI : 0) : clamp(relD(u, rel), u.lo, u.hi);
+    u.ang += clamp(want - u.ang, -tr, tr);
+  }
+}
+function planFire(s, waitAll) {
+  const t = s.tgt, g = s.T.gun;
+  if (!t || !t.alive || !s.fc) return { code: 'no' };
+  if (s.lostT > 0) return { code: 'lost' };                   // เป้าหายจากการตรวจจับ
+  if (s.ammo <= 0) return { code: 'ammo' };
+  const alive = s.turs.filter(u => u.ok);
+  if (!alive.length) return { code: 'dead' };
+  const a = aimPoint(s, true), range = Math.hypot(a.x - s.x, a.y - s.y);
+  if (range > g.range) return { code: 'range' };
+  const rel = angDiff(Math.atan2(a.y - s.y, a.x - s.x), s.hdg);
+  const bear = alive.filter(u => canBear(u, rel));
+  if (!bear.length) return { code: 'arc' };
+  const ready = bear.filter(u => u.rl <= 0);
+  if (!ready.length) return { code: 'reload' };
+  const trained = ready.filter(u => Math.abs(u.ang - relD(u, rel)) <= u.tol);
+  if (!trained.length) return { code: 'train' };
+  if (waitAll && (ready.length < bear.length || trained.length < ready.length)) return { code: 'wait' };
+  return { code: 'ok', list: trained, a, range };
+}
+/* ยิงจากป้อมที่ "พร้อม + หันถึงเป้า + อยู่ในมุมยิง" ทีละลำกล้องจากปากกระบอกจริง เหลื่อมกันเป็นระลอก */
+function fireSalvo(s, waitAll) {
+  const g = s.T.gun, P = planFire(s, waitAll);
+  if (P.code !== 'ok') return P.code;
+  const { a, range, list } = P, t = s.tgt;
+  const ux = (a.x - s.x) / range, uy = (a.y - s.y) / range, rx = -uy, ry = ux;
+  const mult = (Math.abs(s.turnRate) > .5 * DEG ? 1.7 : 1) * lvl(s).disp;      // ยิงขณะเลี้ยว = กระจายมากขึ้น
+  const tf = range / g.vel, n = Math.min(s.ammo, list.reduce((q, u) => q + u.nb, 0));
+  const sal = { shooter: s, tgt: t, no: ++s.salvoNo, n, landed: 0, cnt: 0, sa: 0, sl: 0, hits: 0, ox: s.x, oy: s.y, vic: new Map() };
+  let made = 0;
+  list.forEach((u, ti) => {
+    for (let j = 0; j < u.nb && made < n; j++, made++) {
+      const [mx, my] = muzzle(s, u, j), delay = ti * .45 + j * .12 + Math.random() * .06;
+      const er = gauss() * g.rs * range * mult, el = gauss() * g.ls * range * mult;
+      shells.push({ sal, x0: mx, y0: my, lx: a.x + ux * er + rx * el, ly: a.y + uy * er + ry * el,
+                    t0: simT + delay, tf: tf + (Math.random() - .5) * .6, side: s.side, ap: u.ld === 'AP', s, u, j, gn: g });
+      fx.push({ k: 'flash', x: mx, y: my, t0: simT + delay, dur: .7, r: g.cal * .03, side: s.side, s, u, j, gn: g });
+    }
+    u.rl = g.reload * (.97 + Math.random() * .06);
+  });
+  s.ammo -= n; s.flashT = simT + 8;                           // ยิงปืนใหญ่ = เปิดเผยตำแหน่งชั่วครู่
+  return 'ok';
+}
+function chooseAmmo(s) {                                     // เป้าเรือพิฆาต = HE · เป้าที่เกราะเจาะได้ = AP · เจาะไม่ได้ = HE (อย่างน้อยก่อไฟ)
+  const t = s.tgt; if (!t || !t.alive) return s.ammoType;
+  if (t.type === 'DD') return 'HE';
+  const pen = shellPen(s.T.gun.cal) * Math.max(.5, 1 - .42 * dist(s, t) / 22000);
+  return pen >= t.T.arm.belt * 1.15 ? 'AP' : 'HE';
+}
+function autoFire(s) {
+  if (!s.tgt || !s.tgt.alive) return;
+  if (lockQ(s) < (s.ctl === 'ai' ? lvl(s).qmin : .6)) return;
+  fireSalvo(s, true);                                         // รอให้ป้อมที่เล็งได้พร้อมและหันถึงเป้าทุกป้อมก่อน = ชุดยิงพร้อมกัน
+}
+/* ปืนรอง: แต่ละกลุ่ม (กราบซ้าย/ขวา/กลางลำ) เลือกเป้าใกล้สุดในมุมยิงของตัวเอง ล็อกเป้าแยกจากปืนหลัก แล้วยิง/ปรับจุดตกเอง */
+function secLock(g, t) {
+  g.tgt = t;
+  g.f = { vx: Math.cos(t.hdg) * t.spd + gauss() * 5, vy: Math.sin(t.hdg) * t.spd + gauss() * 5, bR: gauss() * .012, bL: gauss() * .005, cR: 0, cL: 0 };
+}
+function secQ(g) {
+  const t = g.tgt, f = g.f; if (!t || !f) return 0;
+  return clamp(1 - Math.hypot(Math.cos(t.hdg) * t.spd - f.vx, Math.sin(t.hdg) * t.spd - f.vy) / 7, 0, 1);
+}
+function secAim(s, g, withBias) {
+  const sg = s.T.sec.gun, t = g.tgt, f = g.f;
+  let tf = dist(s, t) / sg.vel, px = t.x, py = t.y;
+  for (let i = 0; i < 4; i++) { px = t.x + f.vx * tf; py = t.y + f.vy * tf; tf = Math.hypot(px - s.x, py - s.y) / sg.vel; }
+  const dx = t.x - s.x, dy = t.y - s.y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d, rx = -uy, ry = ux;
+  const cR = f.cR + (withBias ? f.bR * d : 0), cL = f.cL + (withBias ? f.bL * d : 0);
+  return { x: px + ux * cR + rx * cL, y: py + uy * cR + ry * cL };
+}
+function secPick(s, g) {
+  const sg = s.T.sec.gun; let best = null, bd = sg.range;
+  for (const e of ships) {
+    if (!e.alive || e.side === s.side || !known(s.side, e)) continue;
+    const d = dist(s, e); if (d >= bd) continue;
+    const rel = angDiff(Math.atan2(e.y - s.y, e.x - s.x), s.hdg);
+    if (!g.mounts.some(u => u.ok && canBear(u, rel))) continue;
+    bd = d; best = e;
+  }
+  return best;
+}
+function secFire(s, g, u, a) {
+  const sg = s.T.sec.gun, range = Math.hypot(a.x - s.x, a.y - s.y);
+  if (range > sg.range) return;
+  const ux = (a.x - s.x) / range, uy = (a.y - s.y) / range, rx = -uy, ry = ux;
+  const mult = (Math.abs(s.turnRate) > .5 * DEG ? 1.7 : 1) * lvl(s).disp, tf = range / sg.vel, n = Math.min(s.sammo, u.nb);
+  const sal = { shooter: s, tgt: g.tgt, gun: sg, sec: true, grp: g, no: 0, n, landed: 0, cnt: 0, sa: 0, sl: 0, hits: 0, ox: s.x, oy: s.y, vic: new Map() };
+  for (let j = 0; j < n; j++) {
+    const [mx, my] = muzzle(s, u, j, sg), delay = j * .1 + Math.random() * .1;
+    const er = gauss() * sg.rs * range * mult, el = gauss() * sg.ls * range * mult;
+    shells.push({ sal, x0: mx, y0: my, lx: a.x + ux * er + rx * el, ly: a.y + uy * er + ry * el, t0: simT + delay, tf: tf + (Math.random() - .5) * .5, side: s.side, sec: true, s, u, j, gn: sg });
+    fx.push({ k: 'flash', x: mx, y: my, t0: simT + delay, dur: .5, r: sg.cal * .03, mn: 1.8, side: s.side, s, u, j, gn: sg, sm: 1 });
+  }
+  s.sammo -= n; u.rl = sg.reload * (.9 + Math.random() * .2); s.flashT = Math.max(s.flashT, simT + 4);
+}
+function secUpdate(s, dt) {
+  if (!s.sec.length) return;
+  const sg = s.T.sec.gun, tr = s.T.sec.trav * DEG * dt;
+  for (const g of s.sec) {
+    g.t -= dt;
+    const cur = g.tgt;
+    const valid = cur && cur.alive && known(s.side, cur) && dist(s, cur) <= sg.range * 1.05 && g.mounts.some(u => u.ok && canBear(u, angDiff(Math.atan2(cur.y - s.y, cur.x - s.x), s.hdg)));
+    if (!valid || g.t <= 0) {
+      g.t = 4;
+      const best = secPick(s, g);
+      if (!valid) { if (best) secLock(g, best); else { g.tgt = null; g.f = null; } }
+      else if (best && best !== cur && dist(s, best) < .7 * dist(s, cur)) secLock(g, best);   // มีเป้าที่ใกล้กว่ามากโผล่มา = เปลี่ยนเป้า
+    }
+    let a = null, rel = null;
+    if (g.tgt) {
+      const f = g.f, t = g.tgt, k = 1 - Math.exp(-dt / 8);
+      f.vx += (Math.cos(t.hdg) * t.spd - f.vx) * k; f.vy += (Math.sin(t.hdg) * t.spd - f.vy) * k;
+      a = secAim(s, g, true); rel = angDiff(Math.atan2(a.y - s.y, a.x - s.x), s.hdg);
+    }
+    const q = a ? secQ(g) : 0;
+    for (const u of g.mounts) {
+      if (u.rl > 0) u.rl -= dt;
+      if (!u.ok) continue;
+      const want = rel === null ? u.stow : clamp(relD(u, rel), u.lo, u.hi);
+      u.ang += clamp(want - u.ang, -tr, tr);
+      if (a && s.sammo > 0 && u.rl <= 0 && q >= .5 && canBear(u, rel) && Math.abs(u.ang - relD(u, rel)) <= u.tol) secFire(s, g, u, a);
+    }
+  }
+}
+function armorChip(s) {                                      // บอกว่าตอนนี้หันเกราะเข้าหาศัตรูใกล้สุดแบบไหน
+  if (s.T.arm.belt < 60) return '';
+  const c = Math.cos(s.hdg), sn = Math.sin(s.hdg); let e = null, bd = 1e12;
+  for (const q of ships) { if (q.alive && q.side !== s.side) { const d = dist(s, q); if (d < bd && d <= q.T.gun.range * 1.1) { bd = d; e = q; } } }
+  if (!e) return '';
+  const dx = s.x - e.x, dy = s.y - e.y, dl = Math.hypot(dx, dy) || 1;
+  const ob = 1 / Math.max(.5, Math.abs((-dx * sn + dy * c) / dl));
+  return ob >= 1.7 ? `<span class="ok">เกราะ ×${ob.toFixed(1)} หันเฉียง/หัวรับ</span>` : (ob >= 1.25 ? `<span>เกราะ ×${ob.toFixed(1)}</span>` : `<span class="warn">หันข้าง เกราะบางสุด</span>`);
+}
+function airChip(s) {
+  if (!s.air) return '';
+  const one = t => { const l = s.air.filter(a => a.type === t && a.st !== 'dead'), fly = l.filter(a => AIR_ACTIVE.includes(a.st)).length; return `${t} ${l.length}${fly ? ` (บิน ${fly})` : ''}`; };
+  return `<span>เครื่องบิน ${one('TB')} · ${one('DB')} · ${one('FT')}</span>` + (deckOk(s) ? '' : `<span class="bad">ดาดฟ้าเสียหาย ปล่อย/รับเครื่องไม่ได้</span>`);
+}
+function secChip(s) {
+  if (!s.sec.length) return '';
+  const n = s.sec.reduce((a, g) => a + g.mounts.filter(u => u.ok).reduce((b, u) => b + u.nb, 0), 0);
+  const ts = [...new Set(s.sec.filter(g => g.tgt && g.tgt.alive).map(g => g.tgt.T.code))];
+  if (!n) return '<span class="bad">ปืนรองพังหมด</span>';
+  return `<span>ปืนรอง ${n}${ts.length ? ' → ' + ts.join(', ') : ''}</span>`;
+}
+function killSec(v) {
+  const alive = v.sec.flatMap(g => g.mounts).filter(u => u.ok); if (!alive.length) return false;
+  alive[Math.floor(Math.random() * alive.length)].ok = false; return true;
+}
+function gunInfo(s) {
+  const alive = s.turs.filter(u => u.ok);
+  let bear = alive;
+  if (s.tgt && s.tgt.alive) { const rel = angDiff(Math.atan2(s.tgt.y - s.y, s.tgt.x - s.x), s.hdg); bear = alive.filter(u => canBear(u, rel)); }
+  const sum = l => l.reduce((q, u) => q + u.nb, 0), ready = bear.filter(u => u.rl <= 0);
+  return { alive: alive.length, allN: sum(alive), bearN: sum(bear), readyN: sum(ready), minRl: bear.length ? Math.min(...bear.map(u => Math.max(0, u.rl))) : 0 };
+}
+function killTurret(v) {
+  const alive = v.turs.filter(u => u.ok); if (!alive.length) return;
+  alive[Math.floor(Math.random() * alive.length)].ok = false; v.dmg.tur--;
+}
+function fixTurret(v) {
+  const dead = v.turs.filter(u => !u.ok); if (!dead.length) return;
+  dead[0].ok = true; dead[0].rl = v.T.gun.reload; v.dmg.tur++;
+}
+
+function inHull(e, px, py) {
+  const dx = px - e.x, dy = py - e.y, c = Math.cos(e.hdg), sn = Math.sin(e.hdg);
+  const u = dx * c + dy * sn, v = -dx * sn + dy * c;
+  return Math.abs(u) <= e.T.L / 2 + 4 && Math.abs(v) <= e.T.B / 2 + 4;
+}
+
+/* กระสุนเจาะเกราะไหม: ดูจุดที่โดน (กลางลำ/หัว-ท้าย) มุมที่เข้า (ตั้งฉากข้างลำ = เจาะง่ายสุด หันหัวเข้าหาเป้า = เกราะเสมือนหนาขึ้นสูงสุด 2 เท่า)
+   และพลังเจาะที่ลดลงตามระยะ */
+function armorHit(v, sh, g) {
+  const T = v.T, c = Math.cos(v.hdg), sn = Math.sin(v.hdg);
+  const u = (sh.lx - v.x) * c + (sh.ly - v.y) * sn;
+  const dx = sh.lx - sh.x0, dy = sh.ly - sh.y0, dl = Math.hypot(dx, dy) || 1;
+  const ob = 1 / Math.max(.5, Math.abs((-dx * sn + dy * c) / dl));
+  const zone = Math.abs(u) <= T.cit * T.L ? 'cit' : 'end';
+  const ap = !!sh.ap, pen = shellPen(g.cal) * Math.max(.5, 1 - .42 * dl / 22000) * (ap ? 1 : .25);   // HE เจาะได้แค่ 1 ใน 4
+  const need = (zone === 'cit' ? T.arm.belt : T.arm.ends) * ob;
+  return { zone, ob, ap, pen: pen >= need, over: ap && need < g.cal * .06 };   // over = AP ทะลุเรือเกราะบางโดยไม่ระเบิด
+}
+function land(sh) {
+  if (sh.star) {                                              // ลูกส่องสว่างระเบิด
+    flares.push({ x: sh.lx, y: sh.ly, r: 2300, t0: simT, dur: 45, side: sh.side });
+    fx.push({ k: 'flare', x: sh.lx, y: sh.ly, t0: simT, dur: 45, r: 2300 });
+    return;
+  }
+  const sal = sh.sal, sh0 = sal.shooter, g = sal.gun || sh0.T.gun;
+  let victim = null;
+  for (const e of ships) { if (!e.alive || e.side === sh0.side) continue; if (inHull(e, sh.lx, sh.ly)) { victim = e; break; } }
+  if (victim) {
+    const A = armorHit(victim, sh, g);
+    let m = .15;                                                // กระเด็น
+    if (A.pen) {
+      m = A.zone === 'cit' ? 1.15 : .6;
+      if (A.ap) { if (A.over) m *= .6; }                         // AP ทะลุเรือเกราะบางโดยไม่ระเบิด
+      else m *= victim.T.arm.belt < 40 ? 1.2 : .85;              // HE: เรือเกราะบางเจ็บหนัก เรือเกราะหนาเจ็บน้อยลง
+    }
+    const dmg = Math.round(shellDmg(g.cal, victim.type) * m * (.75 + Math.random() * .5));
+    victim.hp -= dmg; sal.hits++;
+    const r = sal.vic.get(victim) || { n: 0, d: 0, ev: new Set(), bn: 0 }; r.n++; r.d += dmg; sal.vic.set(victim, r);
+    if (!A.pen) r.bn++;
+    hitEffects(victim, g.cal, A).forEach(t => r.ev.add(t));
+    if (A.pen) fx.push({ k: 'hit', x: sh.lx, y: sh.ly, t0: simT, dur: 7, r: g.splash });
+    else fx.push({ k: 'spark', x: sh.lx, y: sh.ly, t0: simT, dur: .9, r: g.splash });
+    if (A.pen && A.ap && A.zone === 'cit' && g.cal >= 200 && victim.hp > 0 && Math.random() < (g.cal >= 300 ? .014 : .008) * (1 + victim.dmg.fires * .5)) {
+      victim.hp = 0; r.ev.add('แมกกาซีนระเบิด!');                 // โดนช่วงเก็บกระสุน = ระเบิดทั้งลำ
+      fx.push({ k: 'hit', x: victim.x, y: victim.y, t0: simT, dur: 10, r: victim.T.L * .5 });
+    }
+    if (victim.hp <= 0) sink(victim);
+  } else {
+    fx.push({ k: 'splash', x: sh.lx, y: sh.ly, t0: simT, dur: 14, r: g.splash });
+  }
+  const t = sal.tgt;
+  if (t.alive) {
+    const dx = t.x - sal.ox, dy = t.y - sal.oy, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
+    const ex = sh.lx - t.x, ey = sh.ly - t.y;
+    sal.sa += ex * ux + ey * uy; sal.sl += -ex * uy + ey * ux; sal.cnt++; sal.rng = d;
+  }
+  if (++sal.landed >= sal.n) finishSalvo(sal);
+}
+
+function reportText(s, sal, along, lat, note) {
+  const a = r10(Math.abs(along)), l = r10(Math.abs(lat));
+  const A = a === 0 ? 'ตกตรงระยะ' : (along < 0 ? `ตกสั้น ${a} ม.` : `ตกเกิน ${a} ม.`);
+  const L = l === 0 ? 'ตรงทิศ' : (lat < 0 ? `เบี่ยงซ้าย ${l} ม.` : `เบี่ยงขวา ${l} ม.`);
+  return `${s.T.code} ชุด ${sal.no}: ${A} · ${L}${note ? ' · ' + note : ''}`;
+}
+function finishSalvo(sal) {
+  const s = sal.shooter;
+  if (sal.sec) {                                              // ปืนรองปรับจุดตกเอง ไม่ลงรายงาน (กันล็อกรก)
+    const g = sal.grp;
+    if (sal.cnt > 0 && g.f && g.tgt === sal.tgt) { g.f.cR -= sal.sa / sal.cnt * .5; g.f.cL -= sal.sl / sal.cnt * .5; }
+    return;
+  }
+  if (sal.cnt > 0) {
+    /* ค่าที่ "รายงาน" ไม่ใช่ค่าจริง: เครื่องบินเห็นชัดกว่า (ยิ่งบินไกลยิ่งคลาด) ส่วนเรือมองเองคลาดตามระยะยิง */
+    const along = sal.sa / sal.cnt, lat = sal.sl / sal.cnt;
+    const pl = s.tgt === sal.tgt && planeOnStation(s), dp = pl ? dist(s.plane, sal.tgt) : 0, rg = sal.rng || 10000;
+    const nf = pl ? { day: 1, fog: 1.3, night: 1.6 }[FLEET.cond] : (FLEET.cond === 'day' ? 1 : (s.T.radar ? 1.3 : 2.2));   // หมอก/ค่ำ: มองน้ำกระเซ็นยากขึ้น
+    const sa = (pl ? 10 + .010 * dp : .008 * rg) * nf, sl = (pl ? 6 + .005 * dp : .004 * rg) * nf;
+    const ra = along + gauss() * sa, rl = lat + gauss() * sl;
+    s.lastRep = { along: ra, lat: rl, no: sal.no, tgt: sal.tgt, applied: false };
+    if (s.ctl !== 'ai') {
+      if (pl && s.autoAdj && s.fc) {
+        s.fc.cR -= ra * .85; s.fc.cL -= rl * .85; s.lastRep.applied = true;
+        addLog(reportText(s, sal, ra, rl, '✈ ปรับให้แล้ว'), 'rep');
+      } else addLog(reportText(s, sal, ra, rl, pl ? 'เครื่องบินแจ้ง' : `ประมาณ ±${r10(sa)} ม.`), 'rep');
+    } else if (s.fc && s.tgt === sal.tgt) {                    // AI ปรับตามรายงานเอง
+      const k = Math.min(1.05, (pl ? .85 : .7 * (.8 + Math.random() * .4)) * lvl(s).gain);
+      s.fc.cR -= ra * k; s.fc.cL -= rl * k;
+    }
+  }
+  sal.vic.forEach((r, v) => {
+    const ef = (r.ev.size ? ' · ' + [...r.ev].join(' · ') : '') + (r.bn ? ` · กระเด็นเกราะ ${r.bn}` : '');
+    if (FLEET.spectate) addLog(`${who(s)} ยิงโดน ${who(v)} ${r.n} นัด (−${r.d})${ef}`, s.side === 'ally' ? 'good' : 'bad');
+    else if (s.side === 'ally') addLog(`ถูก ${v.T.code} ศัตรู ${r.n} นัด (−${r.d})${ef}`, 'good');
+    else addLog(`${v.T.code} ของเราถูกยิง ${r.n} นัด (−${r.d})${ef}`, 'bad');
+  });
+}
+function sink(v) {
+  v.hp = 0; v.alive = false; v.spd = 0; v.wp = null; losePlane(v, true);
+  fx.push({ k: 'sunk', x: v.x, y: v.y, t0: simT, dur: 60, r: v.T.L, side: v.side });
+  addLog(FLEET.spectate ? `${who(v)} จมแล้ว!` : `${v.side === 'enemy' ? 'ศัตรู' : 'ฝ่ายเรา'} ${v.T.name} จมแล้ว!`, 'sunk');
+}
+
+function applyReport() {
+  const s = sel(), r = s && s.lastRep;
+  if (!r || r.applied || !s.fc || s.tgt !== r.tgt) return;
+  const dr = -r10(r.along), dl = -r10(r.lat);
+  s.fc.cR += dr; s.fc.cL += dl; r.applied = true;
+  toast(`ปรับแล้ว: ระยะ ${dr >= 0 ? '+' : ''}${dr} ม. · ทิศ ${dl >= 0 ? 'ขวา' : 'ซ้าย'} ${Math.abs(dl)} ม.`);
+}
+function adjust(a, l) {
+  const s = sel(); if (!s || !s.fc) { toast('ยังไม่มีเป้าหมาย'); return; }
+  const r = dist(s, s.tgt), st = r > 12000 ? 100 : (r > 7000 ? 50 : 25);
+  s.fc.cR += a * st; s.fc.cL += l * st / 2;
+}
+function manualFire() {
+  const s = sel(); if (!s || !s.alive) return;
+  if (!s.tgt) { toast('แตะเรือศัตรูเพื่อเลือกเป้าก่อน'); return; }
+  const r = fireSalvo(s, false);
+  const msg = { ammo: 'กระสุนหมด', dead: 'แท่นปืนพังหมดแล้ว', range: 'เป้าหมายอยู่นอกระยะยิง', arc: 'ปืนยิงเป้าทิศนี้ไม่ได้ — หันเรือให้เป้าอยู่ด้านข้าง',
+                reload: 'กำลังบรรจุกระสุน', train: 'ป้อมปืนกำลังหันเข้าเป้า', lost: 'เป้าหายจากการตรวจจับ — รอเห็นเป้าอีกครั้ง', no: 'ยังยิงไม่ได้' }[r];
+  if (msg) toast(msg);
+}
+
+/* ───────── ความเสียหายแยกระบบ ───────── */
+function hitEffects(v, kind, A) {
+  const d = v.dmg, out = [];
+  if (kind === 'torp') {
+    d.leaks = Math.min(6, d.leaks + 2 + (Math.random() < .5 ? 1 : 0)); out.push('น้ำเข้าหนัก');
+    if (Math.random() < .35) { d.engine = Math.max(0, d.engine - .3); out.push('เครื่องจักรเสีย'); }
+    if (Math.random() < .2) { d.rudder = Math.max(0, d.rudder - .35); out.push('หางเสือเสีย'); }
+    return out;
+  }
+  if (A && !A.pen) {                                           // กระเด็นเกราะ: AP ไม่มีผล · HE ระเบิดบนผิว อาจก่อไฟหรือทำระบบคุมการยิงเสีย
+    if (A.ap || Math.random() > .12 + .25 * clamp((kind - 127) / 333, 0, 1)) return out;
+    if (Math.random() < .65) { if (d.fires < 4) { d.fires++; out.push('ไฟไหม้ (HE)'); } }
+    else if (v.fc && v.tgt) { const t = v.tgt; v.fc.vx = Math.cos(t.hdg) * t.spd + gauss() * 7; v.fc.vy = Math.sin(t.hdg) * t.spd + gauss() * 7; out.push('ระบบคุมการยิงเสีย'); }
+    return out;
+  }
+  const he = !!A && !A.ap;
+  const chance = (.15 + .55 * clamp((kind - 127) / 333, 0, 1)) * (A ? (A.zone === 'cit' ? 1.4 : .8) : 1) * (he ? 1.8 : (A && A.over ? .5 : 1));   // กระสุนยิ่งใหญ่ ยิ่งทำระบบเสียบ่อย · HE ก่อเหตุบ่อยกว่า
+  if (Math.random() > Math.min(.92, chance)) return out;
+  if (he && Math.random() < .4) { if (d.fires < 4) { d.fires++; out.push('ไฟไหม้'); } return out; }
+  if (A && A.zone === 'end' && Math.random() < .55) { if (d.leaks < 6) { d.leaks++; out.push('น้ำเข้า (หัว/ท้าย)'); } return out; }
+  const r = Math.random();
+  if (r < .30) { if (A && A.ap && Math.random() < .5) { if (d.leaks < 6) { d.leaks++; out.push('น้ำเข้า'); } } else if (d.fires < 4) { d.fires++; out.push('ไฟไหม้'); } }   // AP ระเบิดลึก: น้ำเข้ามากกว่าไฟ
+  else if (r < .50) { if (d.leaks < 6) { d.leaks++; out.push('น้ำเข้า'); } }
+  else if (r < .65) { if (v.sec.length && Math.random() < .4) { if (killSec(v)) out.push('ปืนรองพัง'); } else if (d.tur > 0) { killTurret(v); out.push('แท่นปืนพัง'); } }
+  else if (r < .78) { d.engine = Math.max(0, d.engine - .25); out.push('เครื่องจักรเสีย'); }
+  else if (r < .90) { d.rudder = Math.max(0, d.rudder - .34); out.push('หางเสือเสีย'); }
+  else if (v.fc && v.tgt) {                                    // ระบบควบคุมการยิงเสีย = ล็อกเป้าหลุด ต้องเรียนรู้ใหม่
+    const t = v.tgt; v.fc.vx = Math.cos(t.hdg) * t.spd + gauss() * 7; v.fc.vy = Math.sin(t.hdg) * t.spd + gauss() * 7; out.push('ระบบคุมการยิงเสีย');
+  }
+  return out;
+}
+/* ไฟลามเอง น้ำเข้าเรื่อยๆ ลูกเรือกู้ภัยแบ่งแรงตามที่สั่ง */
+function dcUpdate(s, dt) {
+  const d = s.dmg, c = s.dc, T = s.T;
+  if (d.fires > 0) {
+    s.hp -= d.fires * T.hp * .0012 * dt;
+    if (d.fires < 4 && Math.random() < dt / 45) d.fires++;
+    if (Math.random() < .25 * d.fires) fx.push({ k: 'smoke', x: s.x + (Math.random() - .5) * 40, y: s.y + (Math.random() - .5) * 40, t0: simT, dur: 9 });
+  }
+  if (d.leaks > 0) d.flood = Math.min(1, d.flood + d.leaks * .003 * dt); else d.flood = Math.max(0, d.flood - .002 * dt);
+  const need = { fire: d.fires > 0, flood: d.leaks > 0, repair: d.tur < T.tur || d.engine < 1 || d.rudder < 1 };
+  const base = { fire: .4, flood: .4, repair: .2 };
+  const w = {}; let sum = 0;
+  for (const k in need) if (need[k]) { w[k] = c.mode === 'auto' ? base[k] : (c.mode === k ? .7 : .15); sum += w[k]; }
+  const pw = T.dcp * lvl(s).dcp * (.5 + .5 * Math.max(0, s.hp / T.hp));
+  if (sum > 0) {
+    if (w.fire)   { c.pf += pw * (w.fire / sum) * dt / 14; if (c.pf >= 1) { c.pf = 0; d.fires--; } }
+    if (w.flood)  { c.pl += pw * (w.flood / sum) * dt / 18; if (c.pl >= 1) { c.pl = 0; d.leaks--; } }
+    if (w.repair) {
+      c.pr += pw * (w.repair / sum) * dt / 35;
+      if (c.pr >= 1) {
+        c.pr = 0;
+        const dt1 = (T.tur - d.tur) / T.tur, de = 1 - d.engine, dr = 1 - d.rudder, m = Math.max(dt1, de, dr);
+        if (m === de) d.engine = Math.min(1, d.engine + .25); else if (m === dr) d.rudder = Math.min(1, d.rudder + .34); else fixTurret(s);
+      }
+    }
+  }
+  if (d.flood >= 1 || s.hp <= 0) sink(s);
+}
+
+/* ───────── ตอร์ปิโด ───────── */
+/* หาจุดดักหน้าเป้า (ใช้ความเร็วเป้าที่คอมพิวเตอร์เดา + ค่าคลาดเคลื่อน/ค่าปรับชุดเดียวกับปืน) */
+function solveTorp(s, t) {
+  const v = torpSpd(s.T.torp);                                         // ← เพิ่ม
+  const f = s.fc, d0 = dist(s, t) || 1, ux = (t.x - s.x) / d0, uy = (t.y - s.y) / d0, rx = -uy, ry = ux;
+  const bx = ux * (f.bR * d0 + f.cR) + rx * (f.bL * d0 + f.cL), by = uy * (f.bR * d0 + f.cR) + ry * (f.bL * d0 + f.cL);
+  let tf = d0 / v, px = t.x, py = t.y;                                 // ← TORP.spd → v
+  for (let i = 0; i < 8; i++) { px = t.x + f.vx * tf + bx; py = t.y + f.vy * tf + by; tf = Math.hypot(px - s.x, py - s.y) / v; }  // ← TORP.spd → v
+  return { x: px, y: py, tf, dist: tf * v, v, ang: Math.atan2(py - s.y, px - s.x) };              // ← TORP.spd → v, เพิ่ม v
+}
+function fireTorp(s) {
+  const T = s.T.torp;
+  if (!T || s.torps <= 0 || s.torpReload > 0 || !s.tgt || !s.tgt.alive || !s.fc) return 'no';
+  if (s.lostT > 0) return 'lost';
+  const sol = solveTorp(s, s.tgt);
+  if (sol.dist > T.range * .97) return 'range';
+  const rl = angDiff(sol.ang, s.hdg), ra = Math.abs(rl);
+  if (ra < 20 * DEG || ra > 160 * DEG) return 'arc';          // ท่อตอร์ปิโดยิงออกด้านข้างเท่านั้น
+  const sg = rl > 0 ? 1 : -1, hc = Math.cos(s.hdg), hs = Math.sin(s.hdg), tx = -.05 * s.T.L, ty = sg * s.T.B * .55;
+  const ox = s.x + hc * tx - hs * ty, oy = s.y + hs * tx + hc * ty;
+  const n = Math.min(T.n, s.torps);
+  for (let i = 0; i < n; i++) {                                // ยิงเป็นพัด: เว้นระยะห่างเท่ากันที่จุดดัก
+    const ang = sol.ang + Math.atan2((i - (n - 1) / 2) * T.spacing, sol.dist) + gauss() * .25 * DEG;
+    torps.push({ x: ox, y: oy, vx: Math.cos(ang) * sol.v, vy: Math.sin(ang) * sol.v, sp: sol.v, side: s.side, rem: T.range, dm: T.dm });
+  }
+  s.torps -= n; s.torpReload = T.reload;
+  if (FLEET.spectate) addLog(`${who(s)} ยิงตอร์ปิโด ${n} ลูก`, 'info');
+  else if (s.side === 'ally') addLog(`${s.T.code} ยิงตอร์ปิโด ${n} ลูก`, 'info');
+  else {
+    addLog(canSee(s) ? `ศัตรูยิงตอร์ปิโดจาก ${s.T.code} ${n} ลูก!` : 'ตอร์ปิโดจากศัตรูที่มองไม่เห็น!', 'bad');
+    for (const a of ships) {
+      if (!a.alive || a.side !== 'ally') continue;
+      const th = torpThreat(a, 200, null, 'ally');
+      if (th) { addLog(`ตอร์ปิโดพุ่งเข้าหา ${a.T.code} ของเรา — หันหัวเรือเข้าหามัน!`, 'bad'); toast(`⚠ ตอร์ปิโดพุ่งเข้าหา ${a.T.code}`); break; }
+    }
+  }
+  return 'ok';
+}
+function torpArc(s) {
+  if (!s.tgt || !s.fc) return true;
+  const r = Math.abs(angDiff(solveTorp(s, s.tgt).ang, s.hdg));
+  return r >= 20 * DEG && r <= 160 * DEG;
+}
+function aiTorp(s) {
+  if (s.torps <= 0 || s.torpReload > 0 || !s.tgt || !s.tgt.alive || !s.fc) return;
+  const L = lvl(s);
+  if (dist(s, s.tgt) < 1500 || lockQ(s) < L.torpQ) return;
+  if (solveTorp(s, s.tgt).dist > s.T.torp.range * L.torpFrac) return;   // AI ยิงเมื่อจุดดักอยู่ใกล้ (วิ่งไม่นาน เป้าเลี้ยวหนีไม่ทัน)
+  fireTorp(s);
+}
+/* เวลา (วินาที) ที่ตอร์ปิโดจะถึงเรือ ถ้าเรือไม่เปลี่ยนเข็ม/ความเร็ว · null = พลาด */
+function torpHitTime(s, q) {
+  const c = Math.cos(s.hdg), sn = Math.sin(s.hdg);
+  const rx = q.x - s.x, ry = q.y - s.y, wx = q.vx - c * s.spd, wy = q.vy - sn * s.spd;
+  const pu = rx * c + ry * sn, pv = -rx * sn + ry * c, wu = wx * c + wy * sn, wv = -wx * sn + wy * c;
+  let t0 = -1e9, t1 = 1e9;
+  for (const [p, w, h] of [[pu, wu, s.T.L / 2 + 4], [pv, wv, s.T.B / 2 + 4]]) {
+    if (Math.abs(w) < 1e-6) { if (Math.abs(p) > h) return null; continue; }
+    let ta = (-h - p) / w, tb = (h - p) / w; if (ta > tb) { const x = ta; ta = tb; tb = x; }
+    t0 = Math.max(t0, ta); t1 = Math.min(t1, tb);
+  }
+  if (t0 > t1 || t1 < 0) return null;
+  const th = Math.max(t0, 0);
+  return th * (q.sp || TORP.spd) > q.rem ? null : th;
+}
+function torpThreat(s, horizon, detect, seeSide) {
+  let best = null;
+  for (const q of torps) {
+    if (q.side === s.side) continue;
+    if (seeSide && !torpSeen(q, seeSide)) continue;          // เห็นรอยตอร์ปิโดเฉพาะที่อยู่ใกล้พอ
+    if (detect && Math.hypot(q.x - s.x, q.y - s.y) > detect) continue;
+    const t = torpHitTime(s, q);
+    if (t !== null && t <= horizon && (!best || t < best.t)) best = { t, q };
+  }
+  return best;
+}
+function torpHit(q, e) {
+  const dmg = Math.round(TDMG[e.type] * (q.dm || 1) * (.8 + Math.random() * .4));
+  e.hp -= dmg;
+  fx.push({ k: 'hit', x: q.x, y: q.y, t0: simT, dur: 8, r: 45 });
+  fx.push({ k: 'splash', x: q.x, y: q.y, t0: simT, dur: 14, r: 60 });
+  const ef = ' · ' + hitEffects(e, 'torp').join(' · ');
+  if (FLEET.spectate) addLog(`ตอร์ปิโดทีม${q.side === 'ally' ? 'เขียว' : 'แดง'}โดน ${who(e)}! (−${dmg})${ef}`, q.side === 'ally' ? 'good' : 'bad');
+  else if (q.side === 'ally') addLog(`ตอร์ปิโดถูก ${e.T.code} ศัตรู! (−${dmg})${ef}`, 'good');
+  else addLog(`${e.T.code} ของเราถูกตอร์ปิโด! (−${dmg})${ef}`, 'bad');
+  if (e.hp <= 0) sink(e);
+}
+function updateTorps(dt) {
+  for (let i = torps.length - 1; i >= 0; i--) {
+    const q = torps[i]; let hit = null;
+    for (let k = 0; k < 2 && !hit; k++) {
+      q.x += q.vx * dt / 2; q.y += q.vy * dt / 2;
+      for (const e of ships) { if (e.alive && e.side !== q.side && inHull(e, q.x, q.y)) { hit = e; break; } }
+    }
+    q.rem -= (q.sp || TORP.spd) * dt;
+    if (hit) { torpHit(q, hit); torps.splice(i, 1); }
+    else if (q.rem <= 0) { fx.push({ k: 'splash', x: q.x, y: q.y, t0: simT, dur: 8, r: 20 }); torps.splice(i, 1); }
+  }
+}
+function manualTorp() {
+  const s = sel(); if (!s || !s.alive) return;
+  const r = fireTorp(s);
+  if (r === 'range') toast(`เป้าไกลเกินระยะตอร์ปิโด (ราว ${Math.round(s.T.torp.range / 1000)} กม.) เข้าใกล้กว่านี้ก่อน`);
+  else if (r === 'lost') toast('เป้าหายจากการตรวจจับ');
+  else if (r === 'arc') toast('ท่อตอร์ปิโดยิงออกด้านข้างเท่านั้น — หันเรือให้เป้าอยู่ข้างลำก่อน');
+  else if (r === 'ok') toast('ยิงตอร์ปิโดแล้ว — วิ่งตรง เป้าหันหลบได้');
+}
+
+/* ───────── เครื่องบินทะเล ───────── */
+const orbitR = p => p.orbit === 'far' ? PLANE.far : PLANE.near;
+function planeOnStation(s) {
+  const p = s.plane;
+  if (!p || p.st !== 'air' || p.mode !== 'orbit' || !s.tgt || !s.tgt.alive) return false;
+  return Math.hypot(p.x - s.tgt.x, p.y - s.tgt.y) < orbitR(p) * 1.5 + 500;
+}
+function launchPlane(s) {
+  const p = s.plane; if (!p || p.st !== 'hangar' || !s.alive) return;
+  p.st = 'launch'; p.t = PLANE.launch; p.x = s.x; p.y = s.y; p.hdg = s.hdg; p.mode = 'transit';
+  if (s.side === 'ally' && !FLEET.spectate) addLog(`${s.T.code} ปล่อยเครื่องบินสอดแนมแล้ว`, 'info');
+}
+function losePlane(s, quiet) {
+  const p = s.plane; if (!p || (p.st !== 'air' && p.st !== 'launch')) return;
+  if (p.st === 'air') fx.push({ k: 'hit', x: p.x, y: p.y, t0: simT, dur: 5, r: 10 });
+  p.st = 'lost';
+  if (quiet) return;
+  if (FLEET.spectate) addLog(`เครื่องบินของ ${who(s)} ถูกยิงตก`, 'info');
+  else if (s.side === 'ally') addLog(`เครื่องบินของ ${s.T.code} ถูกยิงตก — ปรับอัตโนมัติใช้ไม่ได้แล้ว`, 'bad');
+  else addLog(`ยิงเครื่องบินสอดแนมของ ${s.T.code} ศัตรูตกแล้ว`, 'good');
+}
+function planeUpdate(s, dt) {
+  const p = s.plane; if (!p || p.st === 'hangar' || p.st === 'lost') return;
+  if (p.st === 'launch') {
+    p.x = s.x; p.y = s.y; p.hdg = s.hdg; p.t -= dt;
+    if (p.t <= 0) { p.st = 'air'; p.mode = 'transit'; }
+    return;
+  }
+  const t = (s.tgt && s.tgt.alive) ? s.tgt : s;               // ไม่มีเป้า = บินวนรอบเรือแม่
+  const Ro = t === s ? 2000 : orbitR(p);
+  const dx = p.x - t.x, dy = p.y - t.y, d = Math.hypot(dx, dy) || 1;
+  if (p.mode === 'orbit' && d > Ro * 1.8 + 1500) p.mode = 'transit';
+  if (p.mode === 'transit') {
+    if (d <= Ro * 1.05) { p.mode = 'orbit'; return; }
+    const tx = t.x + dx / d * Ro, ty = t.y + dy / d * Ro, ex = tx - p.x, ey = ty - p.y, ed = Math.hypot(ex, ey);
+    p.hdg = Math.atan2(ey, ex);
+    const mv = Math.min(ed, PLANE.spd * dt);
+    p.x += Math.cos(p.hdg) * mv; p.y += Math.sin(p.hdg) * mv;
+    return;
+  }
+  const r = d + clamp(Ro - d, -25 * dt, 25 * dt);
+  const phi = Math.atan2(dy, dx) + PLANE.spd / Math.max(r, 500) * dt;
+  const nx = t.x + Math.cos(phi) * r, ny = t.y + Math.sin(phi) * r;
+  p.hdg = Math.atan2(ny - p.y, nx - p.x); p.x = nx; p.y = ny;
+}
+function planeAA(dt) {
+  for (const s of ships) {
+    const p = s.plane; if (!p || p.st !== 'air') continue;
+    for (const e of ships) {
+      if (!e.alive || e.side === s.side) continue;
+      const A = e.T.aa, d = Math.hypot(p.x - e.x, p.y - e.y);
+      if (d >= A.range) continue;
+      const f = 1 - d / A.range;
+      if (Math.random() < Math.min(.5, f * .6)) fx.push({ k: 'flak', x: p.x + (Math.random() - .5) * 300, y: p.y + (Math.random() - .5) * 300, t0: simT, dur: 2.5 });
+      if (Math.random() < A.rate * Math.pow(f, 1.5) * dt) { losePlane(s); break; }
+    }
+  }
+}
+
+/* ───────── เรือบรรทุกและเครื่องบินรายลำ ─────────
+   เครื่องบินแต่ละลำมีสถานะ เป้า อาวุธ และน้ำมันของตัวเอง · วงจร: deck(พร้อม/เติมอาวุธ) → prep(ทยอยขึ้นบิน ห่างกันลำละ 3 วิ) → out → ret → land(ทีละลำ ลำละ 4 วิ) → deck
+   TB หย่อนตอร์ปิโด 1 ลูก · DB ทิ้งระเบิด 1 ลูก · FT บินวนเหนือเรือบรรทุก (CAP) และสกัดเครื่องศัตรูทีละลำ
+   โหมดฝูง: focus = ทุกลำไปเป้าหลัก · mixed = ราว 60% ไปเป้าหลัก ที่เหลือเลือกเองจากที่ทีมเห็น · free = เลือกเองทั้งหมด */
+const AIRT = { TB: { sp: 120, n: 8, prep: 20, rearm: 80, atk: 1300 },
+               DB: { sp: 135, n: 8, prep: 20, rearm: 80, atk: 700 },
+               FT: { sp: 150, n: 8, prep: 14, rearm: 55, atk: 0 } };
+const AIR_RANGE = 26000, AIR_ACTIVE = ['out', 'cap', 'ret'];
+const MIX_FRAC = { focus: 1, mixed: .6, free: 0 };
+const AI_TB = { CV: 4, BB: 3, CL: 2, DD: 1 }, AI_DB = { CV: 4, CL: 3, DD: 2, BB: 1 };
+const airNotes = new Map();
+const fname = a => FLEET.spectate ? `${a.type} (${a.side === 'ally' ? 'เขียว' : 'แดง'})` : (a.side === 'ally' ? a.type : a.type + ' ศัตรู');
+function note(side, type, tgt) {                               // รวมเหตุการณ์ในช่วงสั้นๆ เป็นบรรทัดเดียว ไม่ให้ล็อกรก
+  const k = side + '|' + type + '|' + (tgt ? tgt.id : 0);
+  let n = airNotes.get(k);
+  if (!n) { n = { side, type, tgt, t: simT, torp: 0, bombs: 0, hits: 0, dmg: 0, lost: 0, cv: null, ev: new Set() }; airNotes.set(k, n); }
+  n.t = simT; return n;
+}
+function flushNotes(force) {
+  for (const [k, n] of airNotes) {
+    if (!force && simT - n.t < 2.5) continue;
+    airNotes.delete(k);
+    const f = { type: n.type.replace('L', ''), side: n.side };
+    if (n.type === 'TB') addLog(`${fname(f)} หย่อนตอร์ปิโด ${n.torp} ลูกใส่ ${n.tgt.T.code}${n.side === 'ally' ? '' : ' — หันหัวเรือเข้าหาตอร์ปิโด!'}`, n.side === 'ally' ? 'info' : 'bad');
+    else if (n.type === 'DB') {
+      const ef = n.ev.size ? ' · ' + [...n.ev].join(' · ') : '';
+      addLog(n.hits ? `${fname(f)} ทิ้งระเบิด ${n.bombs} ลูก โดน ${n.tgt.T.code} ${n.hits} ลูก (−${n.dmg})${ef}` : `${fname(f)} ทิ้งระเบิด ${n.bombs} ลูก พลาด ${n.tgt.T.code}`, n.hits ? (n.side === 'ally' ? 'good' : 'bad') : 'info');
+    } else if (n.lost) {
+      const left = n.cv.air.filter(x => x.type === f.type && x.st !== 'dead').length;
+      addLog(`${fname(f)} เสียเครื่อง ${n.lost} ลำ เหลือ ${left}`, FLEET.spectate ? 'info' : (n.side === 'ally' ? 'bad' : 'good'));
+    }
+  }
+}
+function killAir(a) { a.st = 'dead'; const n = note(a.side, a.type + 'L', null); n.lost++; n.cv = a.cv; }
+function initAir(cv) {
+  cv.capOn = false; cv.aiAirT = 0; cv.lastStrike = -999; cv.airMode = 'mixed'; cv.landFree = 0; cv.ftNext = 0; cv.air = [];
+  for (const t of ['TB', 'DB', 'FT']) for (let i = 0; i < AIRT[t].n; i++) {
+    const a = { id: air.length, cv, side: cv.side, type: t, st: 'deck', t: 8, armed: true, x: cv.x, y: cv.y, hdg: cv.hdg, tgt: null, main: false, fuel: 0, lostT: 0, waitT: 0, reT: 0, eng: null, jit: 1, atkD: AIRT[t].atk, apr: 0 };
+    cv.air.push(a); air.push(a);
+  }
+}
+const deckOk = cv => cv.alive && cv.dmg.fires < 2 && cv.hp > cv.T.hp * .35;
+const myCV = () => ships.find(q => q.alive && q.side === 'ally' && q.T.cls === 'CV');   // เรือบรรทุกของผู้เล่น
+const readyAir = (cv, type) => cv.air.filter(a => a.type === type && a.st === 'deck' && a.armed && a.t <= 0);
+const aaDensity = e => ships.reduce((q, o) => q + (o.alive && o.side === e.side && Math.hypot(o.x - e.x, o.y - e.y) < 3500 ? o.T.aa.rate : 0), 0) / .02;
+/* คะแนนความน่าโจมตีของเรือ e สำหรับเครื่อง a: ใช้เฉพาะเรือที่ทีมตรวจจับอยู่ (กลางคืนต้องถูกส่องสว่าง) */
+function airScore(a, e) {
+  if (!e.alive || e.side === a.side || !known(a.side, e)) return -1e9;
+  if (FLEET.cond === 'night' && !isLit(e)) return -1e9;
+  const d = Math.hypot(e.x - a.x, e.y - a.y); if (d > AIR_RANGE) return -1e9;
+  let sc = (a.type === 'TB' ? AI_TB : AI_DB)[e.type] * 100 - d / 300 - aaDensity(e) * 25 + (1 - e.hp / e.T.hp) * 40;
+  if (a.type === 'TB') sc += (30 - e.spd) * .8;               // ตอร์ปิโดชอบเป้าที่ช้า
+  return sc;
+}
+function pickAirTarget(a) {
+  let best = null, bs = -1e8;
+  for (const e of ships) { const sc = airScore(a, e); if (sc > bs) { bs = sc; best = e; } }
+  return best;
+}
+function orderStrike(cv, type, tgt, mode) {
+  if (!cv.air || !cv.air.some(a => a.type === type && a.st !== 'dead')) return 'none';
+  const rd = readyAir(cv, type);
+  if (!rd.length) return cv.air.some(a => a.type === type && a.st === 'deck') ? 'rearm' : 'busy';
+  if (!deckOk(cv)) return 'deck';
+  const frac = typeof mode === 'number' ? mode : (MIX_FRAC[mode || cv.airMode] ?? .6);
+  if (frac > 0) {                                              // ต้องมีเป้าหลักที่เห็น
+    if (!tgt || !tgt.alive || !known(cv.side, tgt)) return 'notgt';
+    if (FLEET.cond === 'night' && !isLit(tgt)) return 'night';
+    if (dist(cv, tgt) > AIR_RANGE) return 'far';
+  } else if (!pickAirTarget(rd[0])) return 'notgt';
+  const mainN = Math.ceil(rd.length * frac);
+  rd.forEach((a, i) => {
+    a.st = 'prep'; a.t = AIRT[type].prep + 3 * i; a.main = i < mainN; a.tgt = a.main ? tgt : null; a.lostT = 0; a.reT = 6;
+    a.jit = .95 + Math.random() * .1; a.apr = (Math.random() - .5) * 2; a.atkD = AIRT[type].atk * (.85 + Math.random() * .3);
+  });
+  cv.lastStrike = simT; cv.lastLaunched = rd.length;
+  return 'ok';
+}
+function recallAir(cv) { for (const a of cv.air || []) if (a.st === 'out') { a.st = 'ret'; a.tgt = null; } }
+function flyTo(a, tx, ty, dt) {
+  const dx = tx - a.x, dy = ty - a.y, d = Math.hypot(dx, dy) || 1, m = Math.min(AIRT[a.type].sp * a.jit * dt, d);
+  a.hdg = Math.atan2(dy, dx); a.x += dx / d * m; a.y += dy / d * m; return d - m;
+}
+function bombHit(v, ev) {                                      // ระเบิดเจาะดาดฟ้า: เรือใหญ่เลือดลดไม่มากแต่ระบบเสีย/ไฟไหม้บ่อย
+  const dmg = Math.round(({ BB: 95, CL: 300, DD: 460, CV: 360 })[v.type] * (.75 + Math.random() * .5));
+  v.hp -= dmg;
+  const A = { pen: true, zone: 'cit', ap: false };
+  hitEffects(v, 300, A).forEach(x => ev.add(x));
+  if (Math.random() < .5) hitEffects(v, 300, A).forEach(x => ev.add(x));
+  fx.push({ k: 'hit', x: v.x + (Math.random() - .5) * v.T.L * .5, y: v.y + (Math.random() - .5) * 20, t0: simT, dur: 7, r: 14 });
+  if (v.hp <= 0) sink(v);
+  return dmg;
+}
+function dropTorp(a) {
+  const t = a.tgt, sp = 42;
+  let tf = Math.hypot(t.x - a.x, t.y - a.y) / sp, px = t.x, py = t.y;
+  for (let i = 0; i < 6; i++) { px = t.x + Math.cos(t.hdg) * t.spd * tf; py = t.y + Math.sin(t.hdg) * t.spd * tf; tf = Math.hypot(px - a.x, py - a.y) / sp; }
+  px += gauss() * 45; py += gauss() * 45;                      // เล็งนำหน้าเป้า มีความคลาดเคลื่อน
+  const ang = Math.atan2(py - a.y, px - a.x), d0 = Math.hypot(px - a.x, py - a.y);
+  torps.push({ x: a.x, y: a.y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, side: a.side, rem: d0 + 1200, dm: .6, sp });
+  note(a.side, 'TB', t).torp++;
+}
+function dropBomb(a) {
+  const t = a.tgt, p = ({ BB: .42, CL: .36, DD: .28, CV: .45 })[t.type] || .35, n = note(a.side, 'DB', t);
+  n.bombs++;
+  if (Math.random() < p) { n.hits++; n.dmg += bombHit(t, n.ev); }
+}
+function airUpdate(dt) {
+  for (const a of air) {
+    if (a.st === 'dead') continue;
+    const cv = a.cv, A = AIRT[a.type];
+    if (!cv.alive && (a.st === 'deck' || a.st === 'prep' || a.st === 'land')) { killAir(a); continue; }
+    if (a.st === 'deck' || a.st === 'prep' || a.st === 'land') { a.x = cv.x; a.y = cv.y; a.hdg = cv.hdg; }
+    if (a.st === 'deck') {
+      if (a.t > 0) { a.t -= dt; if (a.t <= 0) a.armed = true; }
+      else if (a.type === 'FT' && cv.capOn && deckOk(cv) && simT >= cv.ftNext) { a.st = 'prep'; a.t = A.prep; cv.ftNext = simT + 3; a.jit = .95 + Math.random() * .1; }
+    } else if (a.st === 'prep') {
+      if (!deckOk(cv)) { a.st = 'deck'; a.t = 0; continue; }       // ดาดฟ้าเสียหาย ยกเลิกการขึ้นบิน
+      a.t -= dt;
+      if (a.t <= 0) {
+        if (a.type === 'FT') { a.st = 'cap'; a.fuel = 170; }
+        else {
+          if (!(a.main && a.tgt && a.tgt.alive && known(a.side, a.tgt))) { a.main = false; a.tgt = pickAirTarget(a); }   // เป้าหลักหาย = เลือกเอง
+          if (a.tgt) { a.st = 'out'; a.lostT = 0; a.reT = 6; } else { a.st = 'deck'; a.t = 0; }
+        }
+      }
+    } else if (a.st === 'land') {
+      a.t -= dt; if (a.t <= 0) { a.st = 'deck'; a.t = A.rearm; a.armed = a.type === 'FT'; }
+    } else if (a.st === 'out') {
+      let t = a.tgt;
+      if (!t || !t.alive || !known(a.side, t)) a.lostT += dt; else a.lostT = 0;
+      if (!t || !t.alive || a.lostT > 5) {                      // เป้าหาย/จม: เลือกเป้าใหม่จากที่ทีมเห็น ไม่มีก็กลับเรือ
+        t = a.tgt = pickAirTarget(a); a.main = false; a.lostT = 0;
+        if (!t) { a.st = 'ret'; continue; }
+      } else if (!a.main && (a.reT -= dt) <= 0) {               // เครื่องอิสระทบทวนเป้าเป็นระยะ เปลี่ยนเมื่อมีเป้าที่ดีกว่าชัดเจน
+        a.reT = 8; const b = pickAirTarget(a);
+        if (b && b !== t && airScore(a, b) > airScore(a, t) + 40) t = a.tgt = b;
+      }
+      const sp = A.sp * a.jit; let tf = dist(a, t) / sp, px = t.x, py = t.y;
+      for (let i = 0; i < 3; i++) { px = t.x + Math.cos(t.hdg) * t.spd * tf; py = t.y + Math.sin(t.hdg) * t.spd * tf; tf = Math.hypot(px - a.x, py - a.y) / sp; }
+      const hd = Math.atan2(py - a.y, px - a.x);
+      flyTo(a, px - Math.sin(hd) * a.apr * 300, py + Math.cos(hd) * a.apr * 300, dt);   // เข้าจากมุมต่างกันเล็กน้อย
+      if (dist(a, t) <= a.atkD) { if (a.type === 'TB') dropTorp(a); else dropBomb(a); a.armed = false; a.tgt = null; a.st = 'ret'; }
+    } else if (a.st === 'cap') {
+      a.fuel -= dt;
+      if (!cv.alive || a.fuel <= 0 || (!cv.capOn && !a.eng)) a.st = 'ret';
+      else if (a.eng && a.eng.st !== 'dead') flyTo(a, a.eng.x, a.eng.y, dt);
+      else {                                                    // บินวนรอบเรือบรรทุก แต่ละลำรัศมีต่างกันเล็กน้อย
+        const dx = a.x - cv.x, dy = a.y - cv.y, d = Math.hypot(dx, dy), R = 2200 + (a.id % 8) * 120;
+        if (d > R * 2) flyTo(a, cv.x, cv.y, dt);
+        else { const r = d + clamp(R - d, -60 * dt, 60 * dt), phi = Math.atan2(dy, dx) + A.sp / Math.max(r, 400) * dt, nx = cv.x + Math.cos(phi) * r, ny = cv.y + Math.sin(phi) * r; a.hdg = Math.atan2(ny - a.y, nx - a.x); a.x = nx; a.y = ny; }
+      }
+    } else if (a.st === 'ret') {
+      if (!cv.alive) { killAir(a); continue; }
+      if (flyTo(a, cv.x, cv.y, dt) <= 400) {
+        if (!deckOk(cv)) { if ((a.waitT += dt) > 30) killAir(a); }                    // ดาดฟ้าใช้ไม่ได้ ลงไม่ได้
+        else if (simT >= cv.landFree) { cv.landFree = simT + 4; a.st = 'land'; a.t = 4; a.waitT = 0; a.tgt = null; a.eng = null; }   // ลงจอดทีละลำ
+        else if ((a.waitT += dt) > 60) killAir(a);                                    // คิวลงจอดนานเกินน้ำมันหมด
+      }
+    }
+  }
+  /* ขับไล่สกัดเครื่องศัตรู: แต่ละลำเลือกเครื่องที่ใกล้สุดและมีคนไล่น้อยที่สุด · เครื่องทิ้งระเบิดสู้กลับได้เล็กน้อย */
+  const att = new Map();
+  for (const a of air) {
+    a.eng = null;
+    if (a.type !== 'FT' || a.st !== 'cap') continue;
+    let tg = null, bd = 1e9;
+    for (const e of air) {
+      if (e.side === a.side || !AIR_ACTIVE.includes(e.st)) continue;
+      const d = Math.hypot(a.x - e.x, a.y - e.y);
+      if (d > 9000 && dist(e, a.cv) > 12000) continue;
+      const sc = d + (att.get(e) || 0) * 600; if (sc < bd) { bd = sc; tg = e; }
+    }
+    if (!tg) continue;
+    a.eng = tg; att.set(tg, (att.get(tg) || 0) + 1);
+    if (Math.hypot(a.x - tg.x, a.y - tg.y) < 1800) {
+      if (Math.random() < (tg.type === 'FT' ? .012 : .018) * dt) killAir(tg);
+      if (tg.type !== 'FT' && Math.random() < .003 * dt) killAir(a);
+    }
+  }
+  for (const a of air) {                                        // ปืนต่อสู้อากาศยานยิงเครื่องบินทีละลำ
+    if (!AIR_ACTIVE.includes(a.st)) continue;
+    let loss = 0;
+    for (const e of ships) {
+      if (!e.alive || e.side === a.side) continue;
+      const A = e.T.aa, d = Math.hypot(a.x - e.x, a.y - e.y); if (d >= A.range) continue;
+      const k = 1 - d / A.range; loss += A.rate * Math.pow(k, 1.5) * 0.16;   // ปรับสมดุลแล้ว
+      if (Math.random() < Math.min(.2, k * .25)) fx.push({ k: 'flak', x: a.x + (Math.random() - .5) * 250, y: a.y + (Math.random() - .5) * 250, t0: simT, dur: 2.5 });
+    }
+    if (loss && Math.random() < 1 - Math.exp(-loss * dt)) killAir(a);
+  }
+  flushNotes(false);
+}
+function aiAir(cv, dt) {                                        // AI คุมเรือบรรทุก: เปิด CAP และส่งเครื่องโจมตีเป้าที่เห็น
+  cv.aiAirT -= dt; if (cv.aiAirT > 0) return; cv.aiAirT = 3;
+  const L = lvl(cv);
+  cv.capOn = L.capAlways || air.some(e => e.side !== cv.side && AIR_ACTIVE.includes(e.st) && dist(e, cv) < 26000);
+  if (!deckOk(cv) || simT - cv.lastStrike < L.airDelay) return;
+  const alive = t => cv.air.filter(a => a.type === t && a.st !== 'dead').length, rd = t => readyAir(cv, t).length;
+  const pick = tbl => {
+    let best = null, bs = -1e9;
+    for (const e of ships) {
+      if (!e.alive || e.side === cv.side || !known(cv.side, e)) continue;
+      const d = dist(cv, e); if (d > AIR_RANGE) continue;
+      let sc = tbl[e.type] * 100 - d / 400; if (L.wounded) sc += (1 - e.hp / e.T.hp) * 60;
+      if (sc > bs) { bs = sc; best = e; }
+    }
+    return best;
+  };
+  const enough = t => rd(t) >= Math.min(5, alive(t));          // รอให้พร้อมหลายลำค่อยส่ง จะได้โจมตีเป็นกลุ่ม
+  if (L.focus && enough('TB') && enough('DB')) { const t = pick(AI_TB); if (t) { orderStrike(cv, 'TB', t, L.airFocus); orderStrike(cv, 'DB', t, L.airFocus); } return; }
+  if (enough('TB')) { const t = pick(AI_TB); if (t) { orderStrike(cv, 'TB', t, L.airFocus); return; } }
+  if (enough('DB')) { const t = pick(AI_DB); if (t) orderStrike(cv, 'DB', t, L.airFocus); }
+}
+function flightSeen(a) {
+  if (FLEET.spectate || a.side === 'ally') return true;
+  const r = cond().vis * 1.3;
+  return ships.some(o => o.alive && o.side === 'ally' && ((o.T.radar && Math.hypot(o.x - a.x, o.y - a.y) <= o.T.radar * .9) || Math.hypot(o.x - a.x, o.y - a.y) <= r));
+}
+function drawAir() {
+  const cells = new Map();
+  for (const a of air) {
+    if (!AIR_ACTIVE.includes(a.st) || !flightSeen(a)) continue;
+    const [x, y] = w2s(a.x, a.y), col = a.side === 'ally' ? C.ally : C.enemy;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(a.hdg); ctx.lineCap = 'round';
+    for (let pass = 0; pass < 2; pass++) {
+      ctx.strokeStyle = pass ? col : C.outline; ctx.lineWidth = pass ? 1.6 : 3;
+      ctx.beginPath(); ctx.moveTo(-3, 0); ctx.lineTo(4, 0); ctx.moveTo(1, -3.5); ctx.lineTo(1, 3.5); ctx.stroke();
+    }
+    ctx.restore();
+    const k = `${a.side}|${a.type}|${Math.round(x / 50)}|${Math.round(y / 50)}`, c = cells.get(k) || { n: 0, x: 0, y: 0, col, type: a.type };
+    c.n++; c.x += x; c.y += y; cells.set(k, c);
+  }
+  for (const c of cells.values()) if (c.n >= 2) label(`${c.type} ${c.n}`, c.x / c.n, c.y / c.n - 12, c.col, 10);
+}
+
+/* ───────── ลูปจำลอง ───────── */
+function step(dt) {
+  simT += dt;
+  if (simT - lastDet >= .3) { updateDetection(); lastDet = simT; }
+  fleetCheck();
+  fleet.cap = Infinity;
+  if (FORMS.includes(fleet.mode)) for (const f of ships) if (f.alive && f.ctl === 'form') fleet.cap = Math.min(fleet.cap, baseSpd(f) * .92);
+  for (const s of ships) {
+    if (!s.alive) continue;
+    if (s.ctl === 'ai') aiMove(s, dt); else if (s.ctl === 'form') formMove(s);
+    moveShip(s, dt);
+    s.trailT += dt; if (s.trailT >= 2.5) { s.trailT = 0; s.trail.push([s.x, s.y]); if (s.trail.length > 14) s.trail.shift(); }
+    if (s.ammoAuto) { s.ammoT -= dt; if (s.ammoT <= 0) { s.ammoT = 4; s.ammoType = chooseAmmo(s); } }
+    updateTurrets(s, dt);
+    secUpdate(s, dt);
+    if (s.torpReload > 0) s.torpReload -= dt;
+    smokeUpdate(s, dt);
+    if (s.starCd > 0) s.starCd -= dt;
+    if (s.ctl === 'ai') {                                      // AI: เห็นเป้าจากแสงปืนอย่างเดียว = ยิงลูกส่องสว่าง · ไม่มีเรดาร์และเป้าอยู่ใกล้ = เปิดไฟฉาย
+      if (FLEET.cond !== 'day' && lvl(s).star && s.T.star && s.starLeft > 0 && s.starCd <= 0 && s.tgt && s.tgt.alive) {
+        const d0 = det[s.side].get(s.tgt.id); if (d0 && d0.how === 'flash' && dist(s, s.tgt) <= s.T.gun.range) fireStar(s);
+      }
+      const d1 = (s.tgt && s.tgt.alive) ? det[s.side].get(s.tgt.id) : null;
+      s.lightOn = FLEET.cond !== 'day' && lvl(s).star && !s.T.radar && !!d1 && d1.how !== 'vis' && dist(s, s.tgt) <= 7000;
+    }
+    if (s.ctl === 'ai' && s.smokeLeft > 0 && s.smokeCd <= 0 && simT >= s.smokeUntil && s.hp < s.T.hp * lvl(s).smokeHp && ships.some(e => e.alive && e.side !== s.side && known(s.side, e) && dist(s, e) < 14000)) startSmoke(s);
+    if (s.tgt && s.tgt.alive) {                                  // เป้าที่ตรวจจับไม่ได้: ยิงไม่ได้ และถ้าหายเกิน 15 วินาทีระบบเล็งทิ้งเป้า
+      if (known(s.side, s.tgt)) s.lostT = 0;
+      else { s.lostT += dt; if (s.lostT > 15) { s.tgt = null; s.fc = null; s.lostT = 0; } }
+    } else s.lostT = 0;
+    autoTarget(s);
+    fcUpdate(s, dt);
+    dcUpdate(s, dt);
+    if (!s.alive) continue;
+    if (s.ctl === 'ai' && s.plane && s.plane.st === 'hangar' && s.tgt) launchPlane(s);
+    if (s.ctl === 'ai' && s.T.torp) aiTorp(s);
+    planeUpdate(s, dt);
+    if (s.auto) autoFire(s);
+    if (s.ctl === 'ai' && s.T.cls === 'CV') aiAir(s, dt);
+  }
+  planeAA(dt);
+  if (air.length) airUpdate(dt);
+  for (let i = shells.length - 1; i >= 0; i--) {
+    const sh = shells[i];
+    if (!sh.on && simT >= sh.t0) launchShell(sh);              // ปล่อยกระสุน ณ ตำแหน่งปากกระบอกจริง ณ เวลานั้น
+    if (simT >= sh.t0 + sh.tf) { shells.splice(i, 1); land(sh); }
+  }
+  updateTorps(dt);
+  fx = fx.filter(f => simT - f.t0 < f.dur);
+  smokes = smokes.filter(p => simT < p.t0 + p.dur);
+  checkEnd();
+}
+function checkEnd() {
+  if (over) return;
+  const a = ships.some(s => s.alive && s.side === 'ally'), e = ships.some(s => s.alive && s.side === 'enemy');
+  const dry = a && e && !ships.some(s => s.alive && s.ammo > 0) && shells.length === 0 && !air.some(a => a.st !== 'dead');
+  if (a && e && !dry) return;
+  if (endAt === null) endAt = simT + (dry ? 1 : 4);
+  if (simT >= endAt) { over = true; ts = 0; setTsUI(); showOverlay(dry ? 'draw' : (a ? 'win' : 'lose')); }
+}
+
+/* ───────── วาดภาพ ───────── */
+function drawGrid() {
+  const steps = [500, 1000, 2000, 5000, 10000];
+  const st = steps.find(v => v * cam.s >= 48) || 10000;
+  const [x0, y0] = s2w(0, 0), [x1, y1] = s2w(W, H);
+  ctx.lineWidth = 1; ctx.strokeStyle = C.grid; ctx.beginPath();
+  for (let x = Math.floor(x0 / st) * st; x <= x1; x += st) { const sx = Math.round((x - cam.x) * cam.s + W / 2) + .5; ctx.moveTo(sx, 0); ctx.lineTo(sx, H); }
+  for (let y = Math.floor(y0 / st) * st; y <= y1; y += st) { const sy = Math.round((y - cam.y) * cam.s + H / 2) + .5; ctx.moveTo(0, sy); ctx.lineTo(W, sy); }
+  ctx.stroke();
+  // สเกลบาร์
+  const nice = [250, 500, 1000, 2000, 5000, 10000, 20000];
+  const len = nice.find(v => v * cam.s >= 60) || 20000;
+  const px = len * cam.s, bx = 12, by = H - 14;
+  ctx.strokeStyle = C.label; ctx.lineWidth = 2; ctx.beginPath();
+  ctx.moveTo(bx, by - 4); ctx.lineTo(bx, by); ctx.lineTo(bx + px, by); ctx.lineTo(bx + px, by - 4); ctx.stroke();
+  ctx.fillStyle = C.label; ctx.font = '600 11px "Chakra Petch",system-ui,sans-serif'; ctx.textAlign = 'left';
+  ctx.fillText(len >= 1000 ? (len / 1000) + ' กม.' : len + ' ม.', bx + 2, by - 8);
+  { const parts = [];
+    if (FLEET.cond !== 'day') parts.push(`${cond().name} · มองเห็นด้วยตาราว ${(cond().vis / 1000).toFixed(1)} กม.`);
+    parts.push(FLEET.spectate ? `เขียว: ${DIFF[FLEET.diff.ally].name} · แดง: ${DIFF[FLEET.diff.enemy].name}` : `AI ${DIFF[FLEET.diff.enemy].name}`);
+    if (parts.length) { ctx.textAlign = 'right'; ctx.fillText(parts.join(' · '), W - 12, by - 8); ctx.textAlign = 'left'; } }
+}
+
+function label(txt, x, y, col, size, align) {
+  ctx.font = `600 ${size || 11}px "Chakra Petch",system-ui,sans-serif`; ctx.textAlign = align || 'center';
+  ctx.lineWidth = 3; ctx.strokeStyle = C.sea1; ctx.lineJoin = 'round'; ctx.strokeText(txt, x, y);
+  ctx.fillStyle = col; ctx.fillText(txt, x, y);
+}
+
+function drawDeck(s, L, w) {                                 // สะพาน ปล่อง และป้อมปืนที่หมุนได้ (พิกัดเรือ: +x = หัวเรือ)
+  const T = s.T, g = T.gun, k = L / T.L;
+  ctx.globalAlpha = .5; ctx.fillStyle = C.outline;
+  if (L > 28 && T.deck) {                                      // โครงสร้างเฉพาะลำ: box = สะพาน/ตัวเรือนดาดฟ้า · funnel = ปล่อง · mast = เสากับคานเสา
+    for (const [kind, x, a, b] of T.deck) {
+      if (kind === 'poly') {                                   // [[x ม., ครึ่งกว้าง ม.], ...] จากท้ายไปหัว สะท้อนอัตโนมัติ
+        ctx.beginPath(); ctx.moveTo(x[0][0] * k, x[0][1] * k);
+        for (let q = 1; q < x.length; q++) ctx.lineTo(x[q][0] * k, x[q][1] * k);
+        for (let q = x.length - 1; q >= 0; q--) ctx.lineTo(x[q][0] * k, -x[q][1] * k);
+        ctx.closePath(); ctx.fill();
+      } else if (kind === 'box') ctx.fillRect((x - a / 2) * k, -b * k / 2, a * k, b * k);
+      else if (kind === 'dot') { for (const q of [1, -1]) { ctx.beginPath(); ctx.arc(x * k, q * a * k, b * k / 2, 0, 7); ctx.fill(); } }
+      else if (kind === 'funnel') { ctx.beginPath(); ctx.ellipse(x * k, 0, a * k / 2, b * k / 2, 0, 0, 7); ctx.fill(); }
+      else if (kind === 'mast') {
+        ctx.beginPath(); ctx.arc(x * k, 0, Math.max(.9, 1.2 * k), 0, 7); ctx.fill();
+        ctx.strokeStyle = C.outline; ctx.lineWidth = Math.max(.7, .5 * k); ctx.beginPath(); ctx.moveTo(x * k, -a * k / 2); ctx.lineTo(x * k, a * k / 2); ctx.stroke();
+      }
+    }
+  } else if (L > 28) {
+    const bx = (s.type === 'DD' ? .16 : .08) * L;
+    ctx.fillRect(bx - L * .035, -w * .17, L * .07, w * .34);                                    // สะพานเดินเรือ
+    const fn = s.type === 'BB' ? [-.1] : (s.type === 'CL' ? [-.03, -.13] : [-.1, -.24]);
+    fn.forEach(f => { ctx.beginPath(); ctx.ellipse(f * L, 0, L * .028, w * .13, 0, 0, 7); ctx.fill(); });   // ปล่องควัน
+  }
+  ctx.globalAlpha = .9;
+  const drawMount = (u, gn, small) => {
+    const tr = Math.max(small ? 1.1 : 1.5, Math.min(w * (small ? .2 : .3), gn.td * k / 2));
+    ctx.save(); ctx.translate(u.x * k, u.y * k); ctx.rotate(u.ang);
+    ctx.fillStyle = u.ok ? C.outline : '#6a6a6a';
+    ctx.beginPath(); ctx.arc(0, 0, tr, 0, 7); ctx.fill();
+    if (u.ok) {
+      ctx.strokeStyle = C.outline; ctx.lineWidth = Math.max(small ? .8 : 1, gn.bd * k); ctx.lineCap = 'butt';
+      const len = Math.max(gn.bl * k, small ? 1.8 : 2.6);
+      for (let j = 0; j < u.nb; j++) { const off = (j - (u.nb - 1) / 2) * gn.sp * k; ctx.beginPath(); ctx.moveTo(0, off); ctx.lineTo(len, off); ctx.stroke(); }
+    } else {
+      ctx.strokeStyle = '#ff8a1f'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(-tr, -tr); ctx.lineTo(tr, tr); ctx.moveTo(tr, -tr); ctx.lineTo(-tr, tr); ctx.stroke();
+    }
+    ctx.restore();
+  };
+  if (T.sec) for (const grp of s.sec) for (const u of grp.mounts) drawMount(u, T.sec.gun, true);   // ปืนรองข้างลำ
+  for (const u of s.turs) drawMount(u, g, false);                                                  // ป้อมหลักกลางลำ (วาดทับ)
+  ctx.globalAlpha = 1;
+}
+function hullPath(hp, L, w) {                                  // รูปตัวเรือ: มี hull ในตารางเรือ = ใช้เส้นขอบนั้น · ไม่มี = รูปห้าเหลี่ยมมาตรฐาน
+  if (!hp) { ctx.moveTo(L / 2, 0); ctx.lineTo(L * .18, -w / 2); ctx.lineTo(-L / 2, -w * .42); ctx.lineTo(-L / 2, w * .42); ctx.lineTo(L * .18, w / 2); ctx.closePath(); return; }
+  const n = hp.length;
+  ctx.moveTo(hp[0][0] * L, 0);
+  for (let i = 1; i < n; i++) ctx.lineTo(hp[i][0] * L, hp[i][1] * w / 2);
+  for (let i = n - 1; i >= 1; i--) ctx.lineTo(hp[i][0] * L, -hp[i][1] * w / 2);
+  ctx.closePath();
+}
+function drawShip(s, me) {
+  const [x, y] = w2s(s.x, s.y);
+  const L = Math.max(s.T.L * cam.s, s.T.minPx), w = Math.max(L * s.T.B / s.T.L, 5);                    // สัดส่วนกว้าง/ยาวจริงของแต่ละลำ (กว้างอย่างน้อย 5 พิกเซลให้ยังเห็นตอนซูมออก)
+  const col = s.side === 'ally' ? C.ally : C.enemy;
+  ctx.save(); ctx.translate(x, y); ctx.rotate(s.hdg);
+  ctx.beginPath();
+  hullPath(s.T.hull, L, w);
+  ctx.fillStyle = col; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = C.outline; ctx.stroke();
+  drawDeck(s, L, w);
+  ctx.restore(); ctx.globalAlpha = 1;
+  // วงเลือก / วงล็อกเป้า
+  if (me && s.id === me.id) {
+    ctx.strokeStyle = C.mark; ctx.lineWidth = 2; ctx.setLineDash([5, 4]);
+    ctx.beginPath(); ctx.arc(x, y, Math.max(L / 2 + 8, 17), 0, 7); ctx.stroke(); ctx.setLineDash([]);
+  } else if (me && me.tgt === s) {
+    ctx.strokeStyle = col; ctx.lineWidth = 2;
+    const r = Math.max(L / 2 + 8, 17);
+    ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.stroke();
+    ctx.beginPath(); [[-1,0],[1,0],[0,-1],[0,1]].forEach(d => { ctx.moveTo(x + d[0] * (r - 4), y + d[1] * (r - 4)); ctx.lineTo(x + d[0] * (r + 5), y + d[1] * (r + 5)); }); ctx.stroke();
+  }
+  // แถบเลือด + ป้าย
+  const f = s.hp / s.T.hp, by = y - Math.max(L / 2, 10) - 12;
+  ctx.fillStyle = C.grid; ctx.fillRect(x - 13, by, 26, 3);
+  ctx.fillStyle = f > .5 ? C.ok : (f > .25 ? C.warn : C.bad); ctx.fillRect(x - 13, by, 26 * f, 3);
+  if (s.id === fleet.leader && fleet.mode !== 'free' && s.side === 'ally') { ctx.fillStyle = C.mark; ctx.font = '700 11px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('★', x - 19, by + 6); }
+  if (s.dmg.fires > 0) { ctx.fillStyle = '#ff8a1f'; for (let i = 0; i < s.dmg.fires; i++) { ctx.beginPath(); ctx.arc(x + 17 + i * 5, by + 1.5, 2.1, 0, 7); ctx.fill(); } }
+  if (s.dmg.flood > .01) { ctx.fillStyle = C.grid; ctx.fillRect(x - 13, by + 4, 26, 2); ctx.fillStyle = '#3aa0ff'; ctx.fillRect(x - 13, by + 4, 26 * s.dmg.flood, 2); }
+  label(cam.s > .028 ? s.T.code : s.type, x, y + Math.max(L / 2, 10) + 13, col, 11);
+}
+
+function drawTorps() {
+  ctx.lineCap = 'round';
+  for (const q of torps) {
+    if (!FLEET.spectate && q.side === 'enemy' && !torpSeen(q, 'ally')) continue;
+    const [x, y] = w2s(q.x, q.y), col = q.side === 'ally' ? C.ally : C.enemy, ux = q.vx / (q.sp || TORP.spd), uy = q.vy / (q.sp || TORP.spd);
+    const [tx, ty] = w2s(q.x - ux * TORP.tail, q.y - uy * TORP.tail);
+    ctx.globalAlpha = .9; ctx.strokeStyle = C.wake; ctx.lineWidth = 3.4; ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(x, y); ctx.stroke();
+    ctx.globalAlpha = 1; ctx.strokeStyle = col; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(x, y); ctx.stroke();
+    ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, 2.8, 0, 7); ctx.fill();
+    if (q.side === 'enemy') {                                   // เส้นประข้างหน้า = ทางที่ตอร์ปิโดจะวิ่งต่อ
+      const ah = Math.min(q.rem, 5000), [ax, ay] = w2s(q.x + ux * ah, q.y + uy * ah);
+      ctx.setLineDash([3, 5]); ctx.globalAlpha = .45; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(ax, ay); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
+    }
+  }
+}
+function drawPlane(s) {
+  const p = s.plane; if (!p || p.st !== 'air') return;
+  if (!FLEET.spectate && s.side === 'enemy' && !ships.some(o => o.alive && o.side === 'ally' && Math.hypot(o.x - p.x, o.y - p.y) <= cond().vis)) return;
+  const [x, y] = w2s(p.x, p.y), col = s.side === 'ally' ? C.ally : C.enemy;
+  ctx.save(); ctx.translate(x, y); ctx.rotate(p.hdg); ctx.lineCap = 'round';
+  for (let pass = 0; pass < 2; pass++) {
+    ctx.strokeStyle = pass ? col : C.outline; ctx.lineWidth = pass ? 2.4 : 4.6;
+    ctx.beginPath(); ctx.moveTo(-6, 0); ctx.lineTo(7, 0); ctx.moveTo(1, -6.5); ctx.lineTo(1, 6.5); ctx.moveTo(-5, -3); ctx.lineTo(-5, 3); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function fxSeen(f) {
+  if (FLEET.spectate || FLEET.cond === 'day') return true;
+  if (f.k === 'flare') return true;
+  const C0 = cond();
+  if (f.k === 'flash' && f.side === 'ally') return true;
+  const R = (f.k === 'flash' ? C0.vis * C0.flash : C0.vis * 1.2);
+  return ships.some(o => o.alive && o.side === 'ally' && Math.hypot(o.x - f.x, o.y - f.y) <= R);
+}
+let mask = null, mctx = null;
+function drawFog() {                                          // หมอก/กลางคืน: มืด/ขาวทึบทั้งแผนที่ เว้นวงที่ทีมเรามองเห็นด้วยตา
+  const k = FLEET.cond; if (k === 'day') return;
+  const night = k === 'night';
+  if (FLEET.spectate) { ctx.fillStyle = night ? 'rgba(3,8,18,.42)' : 'rgba(208,216,226,.32)'; ctx.fillRect(0, 0, W, H); return; }
+  if (!mask) { mask = document.createElement('canvas'); mctx = mask.getContext('2d'); }
+  if (mask.width !== cv.width || mask.height !== cv.height) { mask.width = cv.width; mask.height = cv.height; }
+  const C0 = cond();
+  mctx.setTransform(dpr, 0, 0, dpr, 0, 0); mctx.globalCompositeOperation = 'source-over'; mctx.clearRect(0, 0, W, H);
+  mctx.fillStyle = night ? 'rgba(3,8,18,.72)' : 'rgba(208,216,226,.68)'; mctx.fillRect(0, 0, W, H);
+  mctx.globalCompositeOperation = 'destination-out';
+  const hole = (wx, wy, rad) => {
+    const [x, y] = w2s(wx, wy), r = Math.max(14, rad * cam.s), gr = mctx.createRadialGradient(x, y, r * .45, x, y, r);
+    gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); mctx.fillStyle = gr; mctx.beginPath(); mctx.arc(x, y, r, 0, 7); mctx.fill();
+  };
+  for (const o of ships) {
+    if (!o.alive || o.side !== 'ally') continue;
+    hole(o.x, o.y, C0.vis * (night ? o.T.look : 1) * .95);
+    if (o.plane && o.plane.st === 'air') hole(o.plane.x, o.plane.y, C0.planeVis * .9);
+  }
+  for (const f of flares) if (simT < f.t0 + f.dur) hole(f.x, f.y, f.r * 1.05);       // พื้นที่ใต้ลูกส่องสว่างมองเห็นได้
+  mctx.globalCompositeOperation = 'source-over';
+  ctx.drawImage(mask, 0, 0, W, H);
+}
+function drawGhosts() {                                       // ศัตรูที่เพิ่งหลุดการตรวจจับ: วงประพร้อมเครื่องหมาย ? ที่จุดเห็นล่าสุด (25 วินาที)
+  if (FLEET.spectate) return;
+  for (const e of ships) {
+    if (!e.alive || e.side !== 'enemy' || known('ally', e)) continue;
+    const d = det.ally.get(e.id); if (!d || simT - d.t > 25) continue;
+    const [x, y] = w2s(d.x, d.y);
+    ctx.globalAlpha = (1 - (simT - d.t) / 25) * .75; ctx.strokeStyle = C.enemy; ctx.setLineDash([3, 4]); ctx.lineWidth = 1.3;
+    ctx.beginPath(); ctx.arc(x, y, 12, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+    label('?', x, y + 4, C.enemy, 12); ctx.globalAlpha = 1;
+  }
+}
+function drawBeams() {                                        // ลำแสงไฟฉายจากเรือไปยังเป้า
+  if (FLEET.cond === 'day') return;
+  for (const o of ships) {
+    if (!o.alive || !o.lightOn || !o.tgt || !o.tgt.alive || dist(o, o.tgt) > o.T.lightR) continue;
+    if (!FLEET.spectate && o.side === 'enemy' && !canSee(o)) continue;
+    const [x1, y1] = w2s(o.x, o.y), [x2, y2] = w2s(o.tgt.x, o.tgt.y);
+    ctx.globalAlpha = .5; ctx.strokeStyle = '#fff2b0'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+    ctx.globalAlpha = .35; ctx.fillStyle = '#fff2b0'; ctx.beginPath(); ctx.arc(x2, y2, 16, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
+  }
+}
+function drawSmokes() {
+  for (const p of smokes) {
+    const a = (simT - p.t0) / p.dur; if (a >= 1) continue;
+    const [x, y] = w2s(p.x, p.y), r = Math.max(p.r * cam.s * (1 + a * .5), 5);
+    ctx.globalAlpha = Math.min(.55, (1 - a) * .8); ctx.fillStyle = '#9aa3ab';
+    ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+function drawFx() {
+  for (const f of fx) {
+    const a = (simT - f.t0) / f.dur; let [x, y] = w2s(f.x, f.y);
+    if (f.k === 'flash' && f.s && a >= 0) [x, y] = muzzlePx(f.s, f.u, f.j, f.gn, f.sm);   // แสงวาบอยู่ที่ปลายลำกล้องที่วาดอยู่จริง
+    if (a < 0) continue;                                       // เอฟเฟกต์ที่ตั้งเวลาไว้ เช่น แสงปากกระบอกที่ยิงเหลื่อมกัน
+    if (!fxSeen(f)) continue;                                  // หมอก/ค่ำ: เห็นเฉพาะเหตุการณ์ใกล้เรือเรา (แสงปืนศัตรูเห็นไกลกว่า)
+    if (f.k === 'splash') {
+      const r0 = Math.max(f.r * cam.s, 4), r = r0 * (.5 + .9 * Math.min(1, a * 4));
+      ctx.globalAlpha = (1 - a) * .9; ctx.strokeStyle = C.splash; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.stroke();
+      ctx.globalAlpha = (1 - a) * .35; ctx.fillStyle = C.splash;
+      ctx.beginPath(); ctx.arc(x, y, r * .6, 0, 7); ctx.fill();
+    } else if (f.k === 'hit') {
+      const r0 = Math.max(f.r * cam.s, 5);
+      ctx.globalAlpha = Math.max(0, 1 - a * 1.6); ctx.fillStyle = '#ff8a1f';
+      ctx.beginPath(); ctx.arc(x, y, r0 * (1 + a * 2.5), 0, 7); ctx.fill();
+      ctx.globalAlpha = (1 - a) * .55; ctx.fillStyle = '#2a2a2a';
+      ctx.beginPath(); ctx.arc(x, y - a * 10, r0 * (1 + a * 3), 0, 7); ctx.fill();
+    } else if (f.k === 'flare') {
+      const r = Math.max(f.r * cam.s, 20), al = a < .1 ? a / .1 : (a > .8 ? (1 - a) / .2 : 1), gr = ctx.createRadialGradient(x, y, 0, x, y, r);
+      gr.addColorStop(0, 'rgba(255,244,190,.5)'); gr.addColorStop(1, 'rgba(255,244,190,0)');
+      ctx.globalAlpha = Math.max(0, al); ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+      ctx.fillStyle = '#fff6c8'; ctx.beginPath(); ctx.arc(x, y, 3.5, 0, 7); ctx.fill();
+    } else if (f.k === 'spark') {
+      const r0 = Math.max(f.r * cam.s * .6, 3);
+      ctx.globalAlpha = Math.max(0, 1 - a * 1.5) * .95; ctx.fillStyle = '#fff1b8';
+      ctx.beginPath(); ctx.arc(x, y, r0 * (1 + a * 2.2), 0, 7); ctx.fill();
+      ctx.globalAlpha = (1 - a) * .8; ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(x, y, r0 * (1.6 + a * 3), 0, 7); ctx.stroke();
+    } else if (f.k === 'smoke') {
+      ctx.globalAlpha = (1 - a) * .45; ctx.fillStyle = '#3a3a3a';
+      ctx.beginPath(); ctx.arc(x, y - a * 16, 3 + a * 8, 0, 7); ctx.fill();
+    } else if (f.k === 'flak') {
+      ctx.globalAlpha = (1 - a) * .8; ctx.fillStyle = C.outline;
+      ctx.beginPath(); ctx.arc(x, y, 2.5 + a * 4, 0, 7); ctx.fill();
+    } else if (f.k === 'flash') {
+      ctx.globalAlpha = (1 - a) * .9; ctx.fillStyle = '#ffd166';
+      ctx.beginPath(); ctx.arc(x, y, Math.max(f.r * cam.s, f.mn || 3.5) * (1 + a), 0, 7); ctx.fill();
+    } else if (f.k === 'sunk') {
+      const r0 = Math.max(f.r * cam.s * .6, 9);
+      ctx.globalAlpha = Math.max(0, .55 - a * .5); ctx.fillStyle = '#222';
+      ctx.beginPath(); ctx.arc(x, y, r0 * (1 + Math.min(a * 6, 1.4)), 0, 7); ctx.fill();
+      ctx.globalAlpha = Math.max(0, .9 - a); ctx.strokeStyle = f.side === 'ally' ? C.ally : C.enemy; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(x - 7, y - 7); ctx.lineTo(x + 7, y + 7); ctx.moveTo(x + 7, y - 7); ctx.lineTo(x - 7, y + 7); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
+}
+
+function drawOverlays(me) {
+  if (!me || !me.alive) return;
+  const mc = me.side === 'ally' ? C.ally : C.enemy, oc = me.side === 'ally' ? C.enemy : C.ally;
+  const [sx, sy] = w2s(me.x, me.y);
+  for (const g of me.sec) if (g.tgt && g.tgt.alive) {          // เส้นประบาง = เป้าของปืนรองแต่ละกลุ่ม
+    const [gx, gy] = w2s(g.tgt.x, g.tgt.y);
+    ctx.setLineDash([1, 4]); ctx.strokeStyle = mc; ctx.globalAlpha = .45; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(gx, gy); ctx.stroke();
+  }
+  if (FLEET.cond !== 'day') {                                  // วงเรดาร์ (จุดถี่) และวงสายตา (ประ)
+    if (me.T.radar) { ctx.setLineDash([1, 6]); ctx.strokeStyle = mc; ctx.globalAlpha = .45; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(sx, sy, me.T.radar * cam.s, 0, 7); ctx.stroke(); }
+    ctx.setLineDash([4, 6]); ctx.strokeStyle = C.mark; ctx.globalAlpha = .3; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(sx, sy, cond().vis * cam.s, 0, 7); ctx.stroke();
+  }
+  ctx.setLineDash([7, 6]); ctx.lineWidth = 1.5;
+  ctx.strokeStyle = mc; ctx.globalAlpha = .55;
+  ctx.beginPath(); ctx.arc(sx, sy, me.T.gun.range * cam.s, 0, 7); ctx.stroke();
+  if (me.tgt && me.tgt.alive) {
+    const t = me.tgt, [tx, ty] = w2s(t.x, t.y);
+    ctx.strokeStyle = oc; ctx.globalAlpha = .3;
+    ctx.beginPath(); ctx.arc(tx, ty, t.T.gun.range * cam.s, 0, 7); ctx.stroke();
+  }
+  ctx.setLineDash([]); ctx.globalAlpha = 1;
+  if (FORMS.includes(fleet.mode)) {                              // จุดประจำที่ของผู้ตาม
+    const L = ships.find(x => x.id === fleet.leader);
+    if (L && L.alive) {
+      const c = Math.cos(L.hdg), sn = Math.sin(L.hdg); ctx.strokeStyle = C.ally; ctx.globalAlpha = .4; ctx.lineWidth = 1.3; ctx.setLineDash([2, 3]);
+      for (const q of ships) {
+        const o = fleet.off[q.id]; if (!q.alive || q.ctl !== 'form' || !o) continue;
+        const [fx, fy] = w2s(L.x + c * o[0] - sn * o[1], L.y + sn * o[0] + c * o[1]); ctx.beginPath(); ctx.arc(fx, fy, 7, 0, 7); ctx.stroke();
+      }
+      ctx.setLineDash([]); ctx.globalAlpha = 1;
+    }
+  }
+  const mp = me.plane;
+  if (mp && mp.st === 'air') {                                   // วง AA ของศัตรู = ขอบเขตอันตรายของเครื่องบิน
+    ctx.setLineDash([2, 5]); ctx.strokeStyle = oc; ctx.globalAlpha = .28; ctx.lineWidth = 1.5;
+    for (const e of ships) if (e.alive && e.side !== me.side) { const [ex, ey] = w2s(e.x, e.y); ctx.beginPath(); ctx.arc(ex, ey, e.T.aa.range * cam.s, 0, 7); ctx.stroke(); }
+    if (me.tgt && me.tgt.alive) {
+      const [tx, ty] = w2s(me.tgt.x, me.tgt.y);
+      ctx.setLineDash([8, 6]); ctx.strokeStyle = C.mark; ctx.globalAlpha = .35;
+      ctx.beginPath(); ctx.arc(tx, ty, Math.hypot(mp.x - me.tgt.x, mp.y - me.tgt.y) * cam.s, 0, 7); ctx.stroke();
+    }
+    ctx.setLineDash([]); ctx.globalAlpha = 1;
+  }
+  if (me.wp) {
+    const [wx, wy] = w2s(me.wp.x, me.wp.y);
+    ctx.setLineDash([3, 5]); ctx.strokeStyle = mc; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(wx, wy); ctx.stroke(); ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(wx, wy - 6); ctx.lineTo(wx + 6, wy); ctx.lineTo(wx, wy + 6); ctx.lineTo(wx - 6, wy); ctx.closePath(); ctx.stroke();
+  }
+  if (me.tgt && me.tgt.alive && me.fc) {
+    const t = me.tgt, [tx, ty] = w2s(t.x, t.y), a = aimPoint(me, false), [ax, ay] = w2s(a.x, a.y);
+    ctx.strokeStyle = C.mark; ctx.globalAlpha = .6; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(tx, ty); ctx.stroke();
+    ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(ax, ay); ctx.stroke(); ctx.setLineDash([]);
+    ctx.globalAlpha = 1; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(ax, ay, 7, 0, 7);
+    ctx.moveTo(ax - 12, ay); ctx.lineTo(ax - 3, ay); ctx.moveTo(ax + 3, ay); ctx.lineTo(ax + 12, ay);
+    ctx.moveTo(ax, ay - 12); ctx.lineTo(ax, ay - 3); ctx.moveTo(ax, ay + 3); ctx.lineTo(ax, ay + 12); ctx.stroke();
+    label((dist(me, t) / 1000).toFixed(1) + ' กม.', (sx + tx) / 2 + 22, (sy + ty) / 2, C.mark, 12);
+  }
+  if (me.T.torp && me.torps > 0 && me.tgt && me.tgt.alive && me.fc) {     // แนวตอร์ปิโดที่จะยิง (พัด)
+    const sol = solveTorp(me, me.tgt);
+    if (sol.dist <= me.T.torp.range) {
+      const n = Math.min(me.T.torp.n, me.torps), [ix, iy] = w2s(sol.x, sol.y);
+      ctx.setLineDash([2, 4]); ctx.strokeStyle = mc; ctx.lineWidth = 1.2; ctx.globalAlpha = me.torpReload > 0 ? .25 : .65;
+      for (let i = 0; i < n; i++) {
+        const ang = sol.ang + Math.atan2((i - (n - 1) / 2) * me.T.torp.spacing, sol.dist);
+        const [px, py] = w2s(me.x + Math.cos(ang) * sol.dist, me.y + Math.sin(ang) * sol.dist);
+        ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(px, py); ctx.stroke();
+      }
+      ctx.setLineDash([]); ctx.globalAlpha = 1;
+      ctx.beginPath(); ctx.moveTo(ix, iy - 5); ctx.lineTo(ix + 5, iy); ctx.lineTo(ix, iy + 5); ctx.lineTo(ix - 5, iy); ctx.closePath(); ctx.stroke();
+      label(`ตอร์ปิโด ${Math.round(sol.tf)} วิ`, ix + 9, iy - 7, mc, 11, 'left');
+    }
+  }
+}
+
+function draw() {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const g = ctx.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, Math.hypot(W, H) * .6);
+  g.addColorStop(0, C.sea1); g.addColorStop(1, C.sea2);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  drawGrid();
+  { const [a, b] = w2s(-WORLD.x, -WORLD.y), [c, d] = w2s(WORLD.x, WORLD.y);
+    ctx.setLineDash([6, 6]); ctx.strokeStyle = C.bad; ctx.globalAlpha = .45; ctx.lineWidth = 1.5;
+    ctx.strokeRect(a, b, c - a, d - b); ctx.setLineDash([]); ctx.globalAlpha = 1; }
+  // รอยคลื่นท้ายเรือ
+  ctx.lineCap = 'round'; ctx.lineWidth = 2; ctx.strokeStyle = C.wake;
+  for (const s of ships) {
+    if (!s.alive || !canSee(s)) continue;
+    const pts = s.trail.concat([[s.x, s.y]]);
+    for (let i = 1; i < pts.length; i++) {
+      const [x0, y0] = w2s(pts[i - 1][0], pts[i - 1][1]), [x1, y1] = w2s(pts[i][0], pts[i][1]);
+      ctx.globalAlpha = (i / pts.length) * .55; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+    }
+  }
+  ctx.globalAlpha = 1;
+  drawFog();
+  const me = sel();
+  drawOverlays(me);
+  drawTorps();
+  drawBeams();
+  for (const s of ships) if (s.alive && s.side === 'enemy' && canSee(s)) drawShip(s, me);
+  for (const s of ships) if (s.alive && s.side === 'ally') drawShip(s, me);
+  drawGhosts();
+  for (const s of ships) drawPlane(s);
+  drawAir();
+  drawSmokes();
+  drawFx();
+  // กระสุนที่กำลังบิน
+  ctx.lineWidth = 2; ctx.lineCap = 'round';
+  for (const sh of shells) {
+    const p = (simT - sh.t0) / sh.tf; if (p < 0 || p > 1) continue;
+    if (!FLEET.spectate && sh.side === 'enemy' && !canSee(sh.sal.shooter)) continue;
+    const q = Math.max(0, p - .035);
+    if (!sh.on) launchShell(sh);
+    let [x, y] = w2s(sh.x0 + (sh.lx - sh.x0) * p, sh.y0 + (sh.ly - sh.y0) * p);
+    let [x2, y2] = w2s(sh.x0 + (sh.lx - sh.x0) * q, sh.y0 + (sh.ly - sh.y0) * q);
+    if (sh.dx !== undefined) {                                 // ตอนซูมออก เรือถูกวาดใหญ่กว่าจริง: ให้เส้นกระสุนเริ่มจากปลายลำกล้องที่เห็น แล้วค่อยกลับเข้าวิถีจริงใน 0.6 วินาที
+      const e = simT - sh.t0, f1 = Math.max(0, 1 - e / .6), f2 = Math.max(0, 1 - (e - (p - q) * sh.tf) / .6);
+      x += sh.dx * f1; y += sh.dy * f1; x2 += sh.dx * f2; y2 += sh.dy * f2;
+    }
+    ctx.strokeStyle = sh.star ? '#fff2b0' : (sh.side === 'ally' ? C.tA : C.tE); ctx.globalAlpha = sh.sec ? .35 : .55; ctx.lineWidth = sh.sec ? 1.2 : 2;
+    ctx.beginPath(); ctx.moveTo(x2, y2); ctx.lineTo(x, y); ctx.stroke(); ctx.globalAlpha = 1;
+    ctx.fillStyle = sh.star ? '#fff6c8' : (sh.side === 'ally' ? C.tA : C.tE); ctx.beginPath(); ctx.arc(x, y, sh.sec ? 1.4 : 2.2, 0, 7); ctx.fill();
+  }
+}
+
+/* ───────── อินพุต: ลาก / บีบนิ้ว / แตะ ───────── */
+const ptr = new Map(); let pinch = null;
+function zoomAt(mx, my, f) {
+  if (camMode === 'all') { camMode = 'off'; updateCamUI(); }
+  const [wx, wy] = s2w(mx, my); cam.s = clamp(cam.s * f, SMIN, SMAX);
+  cam.x = wx - (mx - W / 2) / cam.s; cam.y = wy - (my - H / 2) / cam.s;
+}
+function startPinch() {
+  const [a, b] = [...ptr.values()], mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, [wx, wy] = s2w(mx, my);
+  pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, s: cam.s, wx, wy };
+}
+function doPinch() {
+  if (camMode === 'all') { camMode = 'off'; updateCamUI(); }
+  if (!pinch) startPinch();
+  const [a, b] = [...ptr.values()], mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+  cam.s = clamp(pinch.s * (Math.hypot(a.x - b.x, a.y - b.y) / pinch.d), SMIN, SMAX);
+  cam.x = pinch.wx - (mx - W / 2) / cam.s; cam.y = pinch.wy - (my - H / 2) / cam.s;
+}
+cv.addEventListener('pointerdown', e => {
+  try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+  const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  ptr.set(e.pointerId, { x, y, sx: x, sy: y, moved: false });
+  if (ptr.size === 2) startPinch();
+});
+cv.addEventListener('pointermove', e => {
+  const p = ptr.get(e.pointerId); if (!p) return;
+  const r = cv.getBoundingClientRect(), nx = e.clientX - r.left, ny = e.clientY - r.top;
+  if (ptr.size === 1) {
+    if (!p.moved && Math.hypot(nx - p.sx, ny - p.sy) > 8) p.moved = true;
+    if (p.moved) { if (camMode !== 'off') { camMode = 'off'; updateCamUI(); } cam.x -= (nx - p.x) / cam.s; cam.y -= (ny - p.y) / cam.s; }
+    p.x = nx; p.y = ny;
+  } else { p.x = nx; p.y = ny; p.moved = true; doPinch(); }
+});
+function endPtr(e, tap) {
+  const p = ptr.get(e.pointerId); if (!p) return;
+  const single = ptr.size === 1;
+  ptr.delete(e.pointerId);
+  if (tap && single && !p.moved) onTap(p.x, p.y);
+  if (ptr.size < 2) pinch = null;
+  ptr.forEach(q => { q.moved = true; q.sx = q.x; q.sy = q.y; });
+}
+cv.addEventListener('pointerup', e => endPtr(e, true));
+cv.addEventListener('pointercancel', e => endPtr(e, false));
+cv.addEventListener('wheel', e => { e.preventDefault(); zoomAt(e.offsetX, e.offsetY, Math.exp(-e.deltaY * .0015)); }, { passive: false });
+
+function onTap(px, py) {
+  if (over || overlayOpen) return;
+  let best = null, bd = 32;
+  for (const s of ships) { if (!s.alive || !canSee(s)) continue; const [x, y] = w2s(s.x, s.y), d = Math.hypot(px - x, py - y); if (d < bd) { bd = d; best = s; } }
+  const me = sel();
+  if (FLEET.spectate) { if (best) selId = best.id; return; }
+  if (best) {
+    if (best.side === 'ally') { if (me && best.id === me.id) me.wp = null; else selId = best.id; }
+    else if (me && me.alive) { setTarget(me, best); toast(`เล็ง ${best.T.code} ศัตรู — คอมพิวเตอร์ยิงกำลังเรียนรู้เป้า`); }
+    return;
+  }
+  if (me && me.alive) {
+    release(me);
+    const [wx, wy] = s2w(px, py);
+    me.wp = { x: clamp(wx, -WORLD.x, WORLD.x), y: clamp(wy, -WORLD.y, WORLD.y) };
+    if (me.ordSpd < .2) me.ordSpd = .66;
+  }
+}
+
+/* ───────── UI ───────── */
+let toastTimer = 0;
+function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 2200); }
+function addLog(text, kind) { logs.push({ text, kind, t: performance.now() }); if (logs.length > 6) logs.shift(); }
+
+function buildTabs() {
+  const box = $('tabs'); box.innerHTML = '';
+  for (const side of (FLEET.spectate ? ['ally', 'enemy'] : ['ally'])) {
+    const row = document.createElement('div'); row.className = 'trow';
+    ships.filter(s => s.side === side).forEach(s => {
+      const b = document.createElement('button'); b.className = 'tab ' + (side === 'ally' ? 'fri' : 'foe'); b.dataset.id = s.id;
+      b.innerHTML = `<span class="tc">${s.T.code}</span><span class="hpbar"><i></i></span>`;
+      b.onclick = () => { selId = s.id; };
+      row.appendChild(b);
+    });
+    box.appendChild(row);
+  }
+}
+function setTsUI() { document.querySelectorAll('#tsgrp button').forEach(b => b.classList.toggle('on', +b.dataset.ts === ts)); }
+
+let lastChips = '', lastLog = '';
+function updateUI() {
+  $('clock').textContent = fmtT(simT);
+  let s = sel();
+  if (!s || !s.alive) { const n = ships.find(x => x.alive && (FLEET.spectate || x.side === 'ally')); if (n) { selId = n.id; s = n; } }
+  document.querySelectorAll('#tabs .tab').forEach(b => {
+    const sh = ships.find(x => x.id === +b.dataset.id); if (!sh) return;
+    b.classList.toggle('sel', sh.id === selId); b.classList.toggle('dead', !sh.alive);
+    b.classList.toggle('alert', sh.alive && (sh.dmg.fires > 0 || sh.dmg.flood > .25));
+    const i = b.querySelector('i'); const f = Math.max(0, sh.hp / sh.T.hp);
+    i.style.width = (f * 100) + '%'; i.style.background = f > .5 ? 'var(--ok)' : (f > .25 ? 'var(--warn)' : 'var(--bad)');
+  });
+  if (!s) return;
+  const kn = Math.round(s.spd / KN / SEA);
+  let h = (FLEET.spectate ? `<span class="${s.side === 'ally' ? 'ok' : 'bad'}">${s.side === 'ally' ? 'ทีมเขียว' : 'ทีมแดง'}</span>` : '') + `<span><b>${s.T.code}</b> ${s.T.short}</span><span>HP ${Math.ceil(s.hp)}/${s.T.hp}</span><span>${kn} นอต</span>${s.T.gun.n ? `<span>กระสุน ${Math.ceil(s.ammo / s.T.gun.n)} ชุด · ${s.ammoType}${s.turs.some(u => u.ok && u.ld !== s.ammoType) ? ' (กำลังเปลี่ยน)' : ''}</span>` : ''}${s.T.torp ? `<span>ตอร์ปิโด ${s.torps}</span>` : ''}${secChip(s)}${armorChip(s)}${airChip(s)}`;
+  const thr = torpThreat(s, 150, null, FLEET.spectate ? null : s.side);
+  if (thr) h = `<span class="bad">⚠ ตอร์ปิโดถึงใน ${Math.ceil(thr.t)} วิ — หันหัวเรือเข้าหา</span>` + h;
+  if (s.lostT > 0) h += `<span class="bad">เป้าหายจากการตรวจจับ ${Math.ceil(15 - s.lostT)} วิ</span>`;
+  if (s.T.radar) h += `<span>เรดาร์ ${(s.T.radar / 1000).toFixed(0)} กม.</span>`;
+  if (!FLEET.spectate) { const en = ships.filter(e => e.alive && e.side !== s.side); h += `<span>เห็นศัตรู ${en.filter(e => known(s.side, e)).length}/${en.length}</span>`; }
+  if (FLEET.cond !== 'day') { if (s.lightOn) h += `<span class="warn">ไฟฉายเปิด — ศัตรูเห็นเรา</span>`; else if (isLit(s)) h += `<span class="warn">ถูกส่องสว่าง — ศัตรูเห็นเรา</span>`; }
+  if (Math.abs(s.turnRate) > .5 * DEG) h += `<span class="warn">กำลังเลี้ยว · ยิงแม่นน้อยลง</span>`;
+  if (s.side === 'ally' && s.id === fleet.leader && fleet.mode !== 'free') h += `<span class="ok">★ ผู้นำ</span>`;
+  else if (s.ctl === 'form') h += `<span class="ok">ตามขบวน</span>`;
+  else if (s.ctl === 'ai' && s.side === 'ally') h += `<span class="ok">AI คุม · ${STANCE_NAME[s.stance]}</span>`;
+  if (s.tgt && s.tgt.alive && s.fc) {
+    const d = dist(s, s.tgt), q = Math.round(lockQ(s) * 100);
+    h += `<span class="${d > s.T.gun.range ? 'bad' : ''}">เป้า ${s.tgt.T.code} ${(d / 1000).toFixed(1)} กม.${d > s.T.gun.range ? ' (เกินระยะ)' : ''}</span>`;
+    h += `<span class="${q >= 60 ? 'ok' : (q >= 30 ? 'warn' : 'bad')}">ล็อก ${q}%</span>`;
+    { const gi2 = gunInfo(s); if (gi2.bearN < gi2.allN) h += `<span class="warn">ปืนเล็งเป้าได้ ${gi2.bearN}/${gi2.allN}</span>`; }
+    const cR = Math.round(s.fc.cR), cL = Math.round(s.fc.cL);
+    if (planeOnStation(s) && s.autoAdj) h += `<span class="ok">✈ ปรับจุดตกให้เอง</span>`;
+    if (cR || cL) h += `<span>ปรับ ${cR >= 0 ? '+' : ''}${cR} ม. · ${cL >= 0 ? 'ขวา' : 'ซ้าย'} ${Math.abs(cL)} ม.</span>`;
+  } else h += `<span class="hint">${FLEET.spectate ? 'ยังไม่เจอเป้าหมาย' : 'ยังไม่มีเป้า — แตะเรือศัตรูเพื่อเลือกเป้า'}</span>`;
+  { const d = s.dmg; let dh = '';
+    if (d.fires > 0) dh += `<span class="bad">ไฟไหม้ ×${d.fires}</span>`;
+    if (d.flood > .01 || d.leaks > 0) dh += `<span class="${d.flood > .5 ? 'bad' : 'warn'}">น้ำท่วม ${Math.round(d.flood * 100)}%${d.leaks ? ' · รั่ว ' + d.leaks : ''}</span>`;
+    if (d.tur < s.T.tur) dh += `<span class="warn">แท่นปืนพัง ${s.T.tur - d.tur}/${s.T.tur}</span>`;
+    if (d.engine < 1) dh += `<span class="warn">เครื่องจักร ${Math.round(d.engine * 100)}%</span>`;
+    if (d.rudder < 1) dh += `<span class="warn">หางเสือ ${Math.round(d.rudder * 100)}%</span>`;
+    if (dh) h += '<i class="br"></i>' + dh; }
+  document.querySelectorAll('#dc button').forEach(b => b.classList.toggle('on', s.dc.mode === b.dataset.m));
+  document.querySelectorAll('#am button').forEach(b => {
+    const a = b.dataset.a;
+    if (a === 'smoke') {
+      const sm = simT < s.smokeUntil;
+      b.textContent = !s.T.smoke ? 'ไม่มีควัน' : (sm ? 'กำลังปล่อย' : (s.smokeLeft <= 0 ? 'ควันหมด' : (s.smokeCd > 0 ? `ควันรอ ${Math.ceil(s.smokeCd)}` : `ควัน ×${s.smokeLeft}`)));
+      b.disabled = !s.T.smoke || sm || s.smokeLeft <= 0 || s.smokeCd > 0; b.classList.toggle('on', sm);
+    } else b.classList.toggle('on', a === 'auto' ? s.ammoAuto : (!s.ammoAuto && s.ammoType === a));
+  });
+  { const bS = $('bStar'), bL = $('bLight'), dayc = FLEET.cond === 'day';
+    bS.textContent = !s.T.star ? 'ไม่มีลูกส่อง' : (dayc ? 'ลูกส่อง (กลางวัน)' : (s.starLeft <= 0 ? 'ลูกส่องหมด' : (s.starCd > 0 ? `ลูกส่องรอ ${Math.ceil(s.starCd)}` : `ลูกส่องสว่าง ×${s.starLeft}`)));
+    bS.disabled = !s.T.star || dayc || s.starLeft <= 0 || s.starCd > 0;
+    bL.textContent = 'ไฟฉาย: ' + (s.lightOn ? 'เปิด' : 'ปิด'); bL.disabled = dayc; bL.classList.toggle('on', s.lightOn); }
+  if ($('panel').classList.contains('airpg')) {
+    const cv = myCV(), tg = strikeTarget();
+    const lab = t => {
+      const l = cv.air.filter(a => a.type === t && a.st !== 'dead'), rd = l.filter(a => a.st === 'deck' && a.armed && a.t <= 0).length;
+      const fly = l.filter(a => a.st === 'out' || a.st === 'cap' || a.st === 'prep').length, back = l.filter(a => a.st === 'ret' || a.st === 'land').length;
+      const rm = l.filter(a => a.st === 'deck' && !(a.armed && a.t <= 0));
+      if (!l.length) return [`${t} สูญเสียหมด`, 0];
+      if (rd) return [`ปล่อย ${t} ×${rd}${fly ? ` (บิน ${fly})` : ''}`, rd];
+      if (fly) return [`${t} บินอยู่ ×${fly}${back ? ` (กลับ ${back})` : ''}`, 0];
+      if (rm.length) return [`${t} เติมอาวุธ ${Math.ceil(Math.min(...rm.map(a => a.t)))} วิ`, 0];
+      return [`${t} กำลังลงจอด ×${back}`, 0];
+    };
+    document.querySelectorAll('#airMode button').forEach(b => b.classList.toggle('on', !!cv && cv.airMode === b.dataset.am));
+    if (!cv) { $('airInfo').textContent = 'เรือบรรทุกของคุณจมแล้ว เครื่องที่เหลือลงจอดไม่ได้'; ['bTB', 'bDB', 'bCap', 'bRecall'].forEach(id => $(id).disabled = true); }
+    else {
+      $('airInfo').textContent = `เป้าหลัก: ${tg ? tg.T.code + ' ' + (dist(cv, tg) / 1000).toFixed(1) + ' กม.' : 'ยังไม่ได้เลือก (เลือกเรือ แล้วแตะเรือศัตรู)'} · ดาดฟ้า: ${deckOk(cv) ? 'ใช้ได้' : 'เสียหาย'}`;
+      for (const [id, t] of [['bTB', 'TB'], ['bDB', 'DB']]) { const [txt, rd] = lab(t); $(id).textContent = txt; $(id).disabled = !rd; $(id).classList.toggle('on', !!rd && (!!tg || cv.airMode === 'free')); }
+      const ft = cv.air.filter(a => a.type === 'FT' && a.st !== 'dead'), cap = ft.filter(a => a.st === 'cap').length;
+      $('bCap').textContent = 'ขับไล่ CAP: ' + (cv.capOn ? 'เปิด' : 'ปิด') + (ft.length ? (cap ? ` ×${cap}` : '') : ' (หมด)'); $('bCap').disabled = !ft.length; $('bCap').classList.toggle('on', cv.capOn);
+      $('bRecall').disabled = !cv.air.some(a => a.st === 'out');
+    }
+  }
+  if ($('panel').classList.contains('fleetpg')) {
+    document.querySelectorAll('#ctlFleet [data-f]').forEach(b => b.classList.toggle('on', fleet.mode === b.dataset.f));
+    const A = allies(), L = ships.find(x => x.id === fleet.leader);
+    $('fleetInfo').textContent = `ผู้นำ: ${fleet.mode !== 'free' && L ? L.T.code : '—'} · โหมด: ${STANCE_NAME[fleet.mode]} · ตามขบวน ${A.filter(x => x.ctl === 'form').length} · AI คุม ${A.filter(x => x.ctl === 'ai').length} · คุมเอง ${A.filter(x => x.ctl === 'manual').length}`;
+  }
+  if (h !== lastChips) { $('chipsText').innerHTML = h; lastChips = h; }
+
+  document.querySelectorAll('#spd button').forEach(b => b.classList.toggle('on', Math.abs(s.ordSpd - +b.dataset.v) < .1));
+  const hasT = !!(s.tgt && s.tgt.alive && s.fc) && !(s.lostT > 0);
+  ['bFar', 'bNear', 'bL', 'bR'].forEach(id => $(id).disabled = !hasT);
+  const r = s.lastRep; $('bRep').disabled = !(hasT && r && !r.applied && r.tgt === s.tgt);
+  const bf = $('bFire');
+  bf.classList.remove('ready'); bf.style.removeProperty('--p');
+  const gi = gunInfo(s);
+  if (!hasT) { bf.textContent = 'ไม่มีเป้า'; bf.disabled = true; }
+  else if (s.ammo <= 0) { bf.textContent = 'กระสุนหมด'; bf.disabled = true; }
+  else if (!gi.alive) { bf.textContent = s.T.tw.length ? 'แท่นปืนพังหมด' : 'ไม่มีปืนหลัก'; bf.disabled = true; }
+  else if (!gi.bearN) { bf.textContent = 'ยิงทิศนี้ไม่ได้'; bf.disabled = true; }
+  else if (gi.readyN) { bf.textContent = `ยิง! ×${gi.readyN}`; bf.disabled = false; bf.classList.add('ready'); }
+  else { bf.textContent = `บรรจุ ${Math.ceil(gi.minRl)} วิ`; bf.disabled = false; bf.style.setProperty('--p', (100 * (1 - gi.minRl / s.T.gun.reload)) + '%'); }
+  $('bAuto').classList.toggle('on', s.auto);
+  const bT = $('bTorp'), TT = s.T.torp;
+  bT.classList.remove('on');
+  if (!TT) { bT.textContent = 'ไม่มีตอร์ปิโด'; bT.disabled = true; }
+  else if (s.torps <= 0) { bT.textContent = 'ตอร์ปิโดหมด'; bT.disabled = true; }
+  else if (s.torpReload > 0) { bT.textContent = `บรรจุ ${Math.ceil(s.torpReload)} วิ`; bT.disabled = true; }
+  else if (!hasT) { bT.textContent = 'ตอร์ปิโด (ไม่มีเป้า)'; bT.disabled = true; }
+  else if (!torpArc(s)) { bT.textContent = 'หันข้างเพื่อยิง'; bT.disabled = true; }
+  else { bT.textContent = `ยิงตอร์ปิโด ×${Math.min(TT.n, s.torps)}`; bT.disabled = false; bT.classList.add('on'); }
+  const pl = s.plane, bL = $('bLaunch'), bO = $('bOrbit'), bA = $('bAdj');
+  if (!pl) { bL.textContent = 'ไม่มีเครื่องบิน'; bL.disabled = bO.disabled = bA.disabled = true; bL.classList.remove('on'); bA.classList.remove('on'); }
+  else {
+    let txt, dis = true;
+    if (pl.st === 'hangar') { txt = 'ปล่อยเครื่อง'; dis = false; }
+    else if (pl.st === 'launch') txt = `เตรียมปล่อย ${Math.ceil(pl.t)} วิ`;
+    else if (pl.st === 'air') txt = planeOnStation(s) ? '✈ เฝ้าเป้าอยู่' : (s.tgt ? '✈ กำลังบินไปเป้า' : '✈ บินวนรอ');
+    else txt = 'เครื่องตกแล้ว';
+    bL.textContent = txt; bL.disabled = dis; bL.classList.toggle('on', pl.st === 'hangar');
+    bO.textContent = 'บิน: ' + (pl.orbit === 'near' ? 'ใกล้' : 'ไกล'); bO.disabled = pl.st === 'lost';
+    bA.disabled = pl.st === 'lost'; bA.classList.toggle('on', s.autoAdj && pl.st !== 'lost');
+  }
+
+  const now = performance.now(), vis = logs.filter(l => now - l.t < 14000).slice(-4);
+  const html = vis.map(l => `<div class="${l.kind}" style="opacity:${clamp(1 - (now - l.t - 9000) / 5000, 0, 1).toFixed(2)}">${l.text}</div>`).join('');
+  if (html !== lastLog) { $('log').innerHTML = html; lastLog = html; }
+}
+
+/* ───────── หน้าต่างบอกวิธีเล่น / จบเกม ───────── */
+const ed = () => FLEET.spectate ? FLEET.edit : 'ally';       // ทีมที่กำลังเลือกเรือ
+const dRow = (k, label) => `<div class="mlab">${label}</div><div class="modesw">${['easy', 'normal', 'hard'].map(d => `<button data-dk="${k}" data-d="${d}" class="${FLEET.diff[k] === d ? 'on' : ''}">${DIFF[d].name}</button>`).join('')}</div>`;
+function fleetHTML() {
+  const n = per(), sp = FLEET.spectate;
+  let h = `<h1>จัดทัพ</h1><p class="sub">${sp ? `เลือกเรือให้ทั้งสองทีม แล้วนั่งดู AI รบกัน · ทีมละ ${FLEET.size} ลำ` : `เลือก ประจัญบาน ${n} · ลาดตระเวน ${n} · พิฆาต ${n} · ศัตรูมาเป็น ${FLEET.size} ลำเช่นกัน`}</p>
+    <div class="modesw"><button data-v="0" class="${FLEET.cv ? '' : 'on'}">คลาสสิก (เรือรบล้วน)</button><button data-v="1" class="${FLEET.cv ? 'on' : ''}">เรือบรรทุก (CV ฝั่งละ 1 ลำ)</button></div>
+    <div class="modesw"><button data-p="0" class="${sp ? '' : 'on'}">ฉันคุมเอง</button><button data-p="1" class="${sp ? 'on' : ''}">AI ตีกัน (ดูเฉยๆ)</button></div>
+    <div class="modesw"><button data-n="3" class="${FLEET.size === 3 ? 'on' : ''}">3 ลำ · ประเภทละ 1</button><button data-n="6" class="${FLEET.size === 6 ? 'on' : ''}">6 ลำ · ประเภทละ 2</button></div>
+    <div class="modesw"><button data-c="day" class="${FLEET.cond === 'day' ? 'on' : ''}">แจ่มใส</button><button data-c="fog" class="${FLEET.cond === 'fog' ? 'on' : ''}">หมอก</button><button data-c="night" class="${FLEET.cond === 'night' ? 'on' : ''}">กลางคืน</button></div>
+    ${sp ? dRow('ally', 'ความยากของ AI ทีมเขียว') + dRow('enemy', 'ความยากของ AI ทีมแดง') : dRow('enemy', 'ความยากของ AI ศัตรู')}`;
+  if (sp) h += `<div class="modesw"><button data-e="ally" class="${FLEET.edit === 'ally' ? 'on' : ''}">เลือกทีมเขียว</button><button data-e="enemy" class="${FLEET.edit === 'enemy' ? 'on' : ''}">เลือกทีมแดง</button></div>`;
+  for (const [c, nm] of [['BB', 'ประจัญบาน'], ['CL', 'ลาดตระเวน'], ['DD', 'พิฆาต']]) {
+    h += `<h2>${nm} <small>แตะเพื่อเลือก ${n} ลำ${sp ? ' ให้ทีม' + (FLEET.edit === 'ally' ? 'เขียว' : 'แดง') : ''}</small></h2><div class="cards">`;
+    for (const id of ROSTER[c]) {
+      const T = SHIPS[id], g = T.gun;
+      h += `<button class="sc" data-id="${id}"><span><b>${T.nm}</b><i>${T.flag}</i></span>`
+         + `<span>${g.n}×${+(g.cal / 10).toFixed(1)} ซม. (${T.tw.filter(t => t[0] > 0).length}+${T.tw.filter(t => t[0] < 0).length} แท่น) · ${T.maxKn} นอต · HP ${T.hp}${T.torp ? ' · ตอร์ปิโด ' + T.torp.total : ''}${T.sec ? ' · ปืนรอง ' + T.sec.n + '×' + +(T.sec.gun.cal / 10).toFixed(1) : ''} · เกราะข้าง ${T.arm.belt} มม.</span><small>${T.desc}</small></button>`;
+    }
+    h += '</div>';
+  }
+  return h + `<p class="en">${sp ? 'ทีมเขียว: <span class="g" id="tgList"></span><br>ทีมแดง: <span id="enList"></span>' : 'ศัตรู: <span id="enList"></span>'}</p>
+    <div class="btns"><button id="fRandA">${sp ? 'สุ่มทีมเขียว' : 'สุ่มทัพเรา'}</button><button id="fRandE">${sp ? 'สุ่มทีมแดง' : 'สุ่มศัตรูใหม่'}</button></div>
+    <div class="btns"><button id="fGo" class="on">${sp ? 'เริ่มดู' : 'เริ่มรบ'}</button></div>`;
+}
+function bindFleet() {
+  const card = $('card');
+  const okL = l => CLS_ORDER.every(c => l.filter(id => SHIPS[id].cls === c).length === per());
+  const refresh = () => {
+    const cur = FLEET[ed()], names = l => l.map(id => SHIPS[id].nm).join(' · ');
+    card.querySelectorAll('.sc').forEach(b => b.classList.toggle('on', cur.includes(b.dataset.id)));
+    $('enList').textContent = names(FLEET.enemy);
+    if ($('tgList')) $('tgList').textContent = names(FLEET.ally);
+    $('fGo').disabled = !(okL(FLEET.ally) && (!FLEET.spectate || okL(FLEET.enemy)));
+  };
+  card.querySelectorAll('.modesw [data-v]').forEach(b => b.onclick = () => { FLEET.cv = b.dataset.v === '1'; showOverlay('fleet'); });
+  card.querySelectorAll('.modesw [data-p]').forEach(b => b.onclick = () => { FLEET.spectate = b.dataset.p === '1'; FLEET.edit = 'ally'; showOverlay('fleet'); });
+  card.querySelectorAll('.modesw [data-d]').forEach(b => b.onclick = () => { FLEET.diff[b.dataset.dk] = b.dataset.d; showOverlay('fleet'); });
+  card.querySelectorAll('.modesw [data-c]').forEach(b => b.onclick = () => { FLEET.cond = b.dataset.c; showOverlay('fleet'); });
+  card.querySelectorAll('.modesw [data-e]').forEach(b => b.onclick = () => { FLEET.edit = b.dataset.e; showOverlay('fleet'); });
+  card.querySelectorAll('.modesw [data-n]').forEach(b => b.onclick = () => {
+    const n = +b.dataset.n; if (n === FLEET.size) return;
+    FLEET.size = n; FLEET.ally = fixList(FLEET.ally);
+    if (FLEET.spectate) FLEET.enemy = fixList(FLEET.enemy); else randEnemy();
+    showOverlay('fleet');
+  });
+  card.querySelectorAll('.sc').forEach(b => b.onclick = () => {
+    const arr = FLEET[ed()], id = b.dataset.id, c = SHIPS[id].cls, i = arr.indexOf(id);
+    if (i >= 0) arr.splice(i, 1);
+    else { const same = arr.filter(x => SHIPS[x].cls === c); if (same.length >= per()) arr.splice(arr.indexOf(same[0]), 1); arr.push(id); }
+    refresh();
+  });
+  $('fRandA').onclick = () => { FLEET.ally = randPick(per()); refresh(); };
+  $('fRandE').onclick = () => { randEnemy(); refresh(); };
+  $('fGo').onclick = () => {
+    const srt = l => CLS_ORDER.flatMap(c => l.filter(id => SHIPS[id].cls === c));
+    FLEET.ally = srt(FLEET.ally); FLEET.enemy = srt(FLEET.enemy);
+    hideOverlay(); newGame(); started = true; ts = 2; setTsUI();
+  };
+  refresh();
+}
+
+function showOverlay(mode) {
+  const card = $('card'); overlayOpen = true; card.classList.toggle('wide', mode === 'fleet');
+  card.scrollTop = 0;
+  if (mode === 'intro') {
+    card.innerHTML = `
+      <h1>ยุทธนาวีกลางทะเล</h1>
+      <p class="sub">ต้นแบบ · 3 หรือ 6 ลำต่อฝั่ง · กลางวัน ทะเลโล่ง</p>
+      <ul>
+        <li>แตะ<b>เรือเรา</b> = เลือกเรือ (หรือแตะแท็บด้านล่าง) · แตะ<b>ทะเลว่าง</b> = สั่งแล่นไปที่นั่น · แตะ<b>เรือศัตรู</b> = เลือกเป้ายิง</li>
+        <li>กระสุนบินหลายสิบวินาที คอมพิวเตอร์ยิงจะเล็ง<b>นำหน้าเป้า</b>ให้ แต่ต้องใช้เวลาเรียนรู้เป้า ดูค่า <b>ล็อก %</b> ถ้าเป้าเลี้ยว ค่าจะตก เรือรบสหรัฐล็อกไวกว่า ญี่ปุ่นช้ากว่า</li>
+        <li>อ่านรายงานน้ำกระเซ็น เช่น "ตกสั้น 120 ม." แล้วกด <b>ปรับตามรายงาน</b> เพื่อยิงคร่อม รายงานจากเรือคลาดเคลื่อนตามระยะ (ดูค่า ±) <b>เครื่องบินสอดแนม</b> ช่วยให้แม่นและปรับให้เอง แต่ถูกปืนต่อสู้อากาศยานยิงตกได้ (วงจุดแดง)</li>
+        <li>เรือที่มีท่อตอร์ปิโดยิงเป็นพัดได้ในระยะราว 8-12 กม. รอค่าล็อกสูงก่อน มันวิ่งตรงและเป้าหันหลบได้ ถ้าเห็นเส้นตอร์ปิโดศัตรูพุ่งมา ให้หันหัวเรือเข้าหามัน</li>
+        <li>โดนยิงแล้วเกิด<b>ไฟไหม้ น้ำท่วม แท่นปืนพัง เครื่องจักรหรือหางเสือเสีย</b> ใช้แถว <b>กู้ภัย</b> สั่งให้ลูกเรือดับไฟ อุดน้ำ หรือซ่อมก่อน น้ำท่วมเต็ม 100% เรือจม</li>
+        <li>แผงล่างมี 3 แท็บ: <b>เรือ</b> (เดินเรือ ยิง ตอร์ปิโด เครื่องบิน) <b>ระบบ</b> (กระสุน ควัน แสงสว่าง กู้ภัย) และ <b>กองเรือ</b> สั่งทั้งกอง: จัดขบวน (ผู้นำ = เรือที่เลือก ลำอื่นตามเอง) ท่าที AI บุก/คุมระยะ/ถอย ยิงเป้าเดียวกัน ปล่อยเครื่องบินและยิงตอร์ปิโดพร้อมกัน</li>
+        <li>กระสุนออกจากปากลำกล้องแต่ละกระบอกจริง ป้อมปืนต้องหมุนเข้าเป้า และมี<b>มุมอับ</b> ป้อมท้ายยิงไปข้างหน้าไม่ได้ ป้อมหน้ายิงไปข้างหลังไม่ได้ หันข้างให้เป้าจะใช้ปืนได้ครบ ท่อตอร์ปิโดยิงออกด้านข้างเท่านั้น ซูมเข้าใกล้ๆ จะเห็นป้อมปืนหมุน</li>
+        <li><b>ระดับความยาก AI</b> (เลือกที่หน้าจัดทัพ): ง่าย = เล็งช้าและคลาดเคลื่อน หลบตอร์ปิโดไม่ค่อยทัน ไม่ใช้ควัน/แสง · ปกติ · ยาก = ล็อกเร็ว ปรับจุดตกแม่น รวมยิงเป้าเดียวกัน หลบตอร์ปิโดไว ใช้ควันและแสงเต็มที่</li>
+        <li><b>ทัศนวิสัย:</b> เลือกที่หน้าจัดทัพ (แจ่มใส/หมอก/กลางคืน) เห็นศัตรูได้เฉพาะที่ตรวจจับ ด้วยสายตา (ใกล้ลงมากในหมอกและกลางคืน) เรดาร์ (เห็นไกลทุกสภาพอากาศ สหรัฐแรงสุด) เครื่องบินสอดแนม หรือเมื่อเรือเขายิงปืนเปิดเผยตัวเอง · เรือพิฆาตกับลาดตระเวนปล่อยควันบังสายตาได้ (บังเรดาร์ไม่ได้) · เป้าหายเกิน 15 วินาที ระบบเล็งทิ้งเป้า · <b>ลูกส่องสว่าง</b> (ลาดตระเวน/พิฆาต) ทำให้พื้นที่สว่าง 45 วินาที ศัตรูในวงสว่างถูกเห็นไกลขึ้น แต่เรือเราในวงก็เช่นกัน · <b>ไฟฉาย</b> ส่องเป้าในระยะ 9 กม. แต่เปิดเผยตัวเอง (แท็บ ระบบ)</li>
+        <li><b>โหมดเรือบรรทุก</b> (เลือกที่หน้าจัดทัพ): ได้เรือ <b>CV</b> เพิ่มฝั่งละ 1 ลำ ไม่มีปืนหลัก มีแต่ปืนรองกับต่อสู้อากาศยานแรง ใช้แท็บ <b>อากาศ</b> เลือกเป้า (เลือกเรือ แล้วแตะเรือศัตรู) แล้วปล่อยฝูง <b>TB</b> หย่อนตอร์ปิโดเป็นพัด (หลบได้) · <b>DB</b> ทิ้งระเบิดทำระบบเสียและไฟไหม้ · <b>CAP</b> ขับไล่บินวนปกป้องกองเรือ ฝูงบินต้องกลับมาลงจอดและเติมอาวุธ ถ้าดาดฟ้าไฟไหม้หรือเรือบรรทุกจมจะลงไม่ได้ กลางคืนโจมตีได้เฉพาะเป้าที่ถูกส่องสว่าง ใช้ขบวน <b>ล้อมCV</b> ให้ปืนต่อสู้อากาศยานซ้อนกัน</li>
+        <li><b>กระสุน AP/HE:</b> AP เจาะเกราะเรือใหญ่แต่ทะลุเรือเล็กโดยไม่ระเบิด · HE เจาะเกราะไม่ได้แต่ก่อไฟและทำลายเรือเกราะบางได้ดี · ปุ่ม <b>เลือกให้เอง</b> เลือกตามเป้า (ตั้งไว้แต่แรก) การเปลี่ยนชนิดมีผลหลังยิงกระสุนที่บรรจุอยู่ไปแล้ว</li>
+        <li>เรือประจัญบานทุกลำที่มีปืนรองติดข้างลำ (Yamato, Iowa, Montana, N. Carolina, Nelson, Tirpitz) ยิงอัตโนมัติใส่เรือที่เข้าใกล้ แยกกราบซ้าย/ขวา แยกเป้าจากปืนหลัก <b>เกราะ:</b> กระสุนเจาะได้หรือไม่ขึ้นกับขนาดลำกล้อง ระยะ และมุมที่เข้าลำ ตั้งฉากข้างลำเจาะง่ายสุด หันหัวหรือหันเฉียงเกราะเสมือนหนาขึ้น (แต่ป้อมท้ายยิงไม่ได้) โดนกลางลำเจ็บสุดและเสี่ยงแมกกาซีนระเบิด โดนหัว/ท้ายเจ็บน้อยแต่น้ำเข้า ปืนเล็กจึงกระเด็นเรือประจัญบานแทบหมด ลากเพื่อเลื่อนแผนที่ บีบนิ้วเพื่อซูม ปุ่ม ⌖ ซูมไปที่เป้า · หน้าจัดทัพมีโหมด <b>AI ตีกัน</b> ให้นั่งดูอย่างเดียว</li>
+      </ul>
+      <div class="btns">${started ? '<button id="ovRestart">จัดทัพใหม่</button>' : ''}<button id="ovGo" class="on">${started ? 'เล่นต่อ' : 'ไปจัดทัพ'}</button></div>`;
+  } else if (mode === 'fleet') {
+    card.innerHTML = fleetHTML();
+  } else {
+    const win = mode === 'win', draw = mode === 'draw';
+    const our = ships.filter(s => s.side === 'ally' && s.alive).length, foe = ships.filter(s => s.side === 'enemy' && !s.alive).length, NT = ships.filter(s => s.side === 'ally').length;
+    card.innerHTML = `
+      <h1>${draw ? 'เสมอ — กระสุนหมดทั้งสองฝ่าย' : (FLEET.spectate ? (win ? 'ทีมเขียวชนะ' : 'ทีมแดงชนะ') : (win ? 'ชัยชนะ' : 'กองเรือเราถูกทำลาย'))}</h1>
+      <p class="sub">${draw ? 'ไม่มีเรือลำไหนเหลือกระสุนแล้ว ลองเล็งให้แม่นขึ้นเพื่อประหยัดกระสุน' : (FLEET.spectate ? (win ? 'ทีมแดงจมหมดทุกลำ' : 'ทีมเขียวจมหมดทุกลำ') : (win ? `เรือศัตรูจมครบทั้ง ${NT} ลำ` : 'ลองใช้เรือประจัญบานล็อกเป้าให้นิ่งก่อนยิง และอย่าเลี้ยวระหว่างยิง'))}</p>
+      <div class="stats"><div>ใช้เวลา<b>${fmtT(simT)}</b></div>${FLEET.spectate ? `<div>ทีมเขียวรอด<b>${our}/${NT}</b></div><div>ทีมแดงรอด<b>${NT - foe}/${NT}</b></div>` : `<div>เรือเรารอด<b>${our}/${NT}</b></div><div>ศัตรูจม<b>${foe}/${NT}</b></div>`}</div>
+      <div class="btns"><button id="ovAgain" class="on">${FLEET.spectate ? 'ดูอีกรอบ (ทีมเดิม)' : 'เล่นอีกครั้ง (ทัพเดิม)'}</button><button id="ovRestart">จัดทัพใหม่</button></div>`;
+  }
+  $('overlay').classList.add('show');
+  if (mode === 'fleet') bindFleet();
+  const go = $('ovGo'), rs = $('ovRestart'), ag = $('ovAgain');
+  if (go) go.onclick = () => { if (!started) showOverlay('fleet'); else { hideOverlay(); ts = prevTs || 2; setTsUI(); } };
+  if (rs) rs.onclick = () => showOverlay('fleet');
+  if (ag) ag.onclick = () => { hideOverlay(); newGame(); ts = 2; setTsUI(); };
+}
+function hideOverlay() { overlayOpen = false; $('overlay').classList.remove('show'); }
+
+/* ───────── ผูกปุ่ม ───────── */
+document.querySelectorAll('#tsgrp button').forEach(b => b.onclick = () => { ts = +b.dataset.ts; if (ts) prevTs = ts; setTsUI(); });
+document.querySelectorAll('#spd button').forEach(b => b.onclick = () => { const s = sel(); if (s && s.alive) { release(s); s.ordSpd = +b.dataset.v; } });
+$('zin').onclick = () => zoomAt(W / 2, H / 2, 1.5);
+$('zout').onclick = () => zoomAt(W / 2, H / 2, 1 / 1.5);
+$('zfit').onclick = fitAll;
+$('zfoc').onclick = focusTarget;
+$('help').onclick = () => { if (overlayOpen) return; prevTs = ts || prevTs; ts = 0; setTsUI(); showOverlay('intro'); };
+$('bFar').onclick = () => adjust(1, 0);
+$('bNear').onclick = () => adjust(-1, 0);
+$('bL').onclick = () => adjust(0, -1);
+$('bR').onclick = () => adjust(0, 1);
+$('bRep').onclick = applyReport;
+$('bFire').onclick = manualFire;
+$('bAuto').onclick = () => { const s = sel(); if (s) s.auto = !s.auto; };
+$('bTorp').onclick = manualTorp;
+const strikeTarget = () => {                                   // เป้าหลัก = เป้าของเรือที่เลือกอยู่ ถ้าไม่มีใช้เป้าของเรือบรรทุก
+  const cv = myCV(), st = sel();
+  return (st && st.alive && st.tgt && st.tgt.alive) ? st.tgt : ((cv && cv.tgt && cv.tgt.alive) ? cv.tgt : null);
+};
+const AIR_MSG = { none: 'เครื่องประเภทนี้สูญเสียหมดแล้ว', busy: 'เครื่องประเภทนี้บินอยู่ทั้งหมด', rearm: 'กำลังเติมอาวุธ รอสักครู่', deck: 'ดาดฟ้าเสียหาย (ไฟไหม้หรือเลือดต่ำ) ปล่อยเครื่องไม่ได้',
+                  notgt: 'ยังไม่มีเป้าที่เห็น — เลือกเรือ แล้วแตะเรือศัตรู (หรือใช้โหมดอิสระเมื่อทีมเห็นศัตรู)', night: 'กลางคืน: โจมตีได้เฉพาะเป้าที่ถูกส่องสว่าง', far: 'เป้าไกลเกินรัศมีบินราว 26 กม.' };
+const AIR_MODE = { focus: 'เน้นเป้า: ทุกลำไปเป้าหลัก', mixed: 'ผสม: ราว 60% ไปเป้าหลัก ที่เหลือเลือกเองจากเรือที่ทีมเห็น', free: 'อิสระ: ทุกลำเลือกเป้าเองจากเรือที่ทีมเห็น (ไม่ต้องเลือกเป้า)' };
+function airOrder(type) {
+  const cv = myCV(); if (!cv) { toast('ไม่มีเรือบรรทุกแล้ว'); return; }
+  const r = orderStrike(cv, type, strikeTarget(), cv.airMode);
+  toast(r === 'ok' ? `ปล่อย ${type} ${cv.lastLaunched} ลำ — ทยอยขึ้นบินห่างกันลำละ 3 วินาที` : AIR_MSG[r]);
+}
+$('bTB').onclick = () => airOrder('TB');
+$('bDB').onclick = () => airOrder('DB');
+document.querySelectorAll('#airMode button').forEach(b => b.onclick = () => { const cv = myCV(); if (!cv) return; cv.airMode = b.dataset.am; toast(AIR_MODE[cv.airMode]); });
+$('bCap').onclick = () => {
+  const cv = myCV(); if (!cv) return;
+  cv.capOn = !cv.capOn;
+  toast(cv.capOn ? 'ขับไล่ CAP เปิด: ขึ้นบินทีละลำ บินวนปกป้องกองเรือและสกัดเครื่องศัตรู (น้ำมันราว 3 นาที แล้วกลับมาเติม)' : 'ขับไล่ CAP ปิด: ลำที่บินอยู่จะกลับเรือ');
+};
+$('bRecall').onclick = () => { const cv = myCV(); if (cv) { recallAir(cv); toast('เรียกเครื่องโจมตีที่ยังไม่ถึงเป้ากลับเรือ'); } };
+$('bStar').onclick = () => {
+  const s = sel(); if (!s || !s.alive) return;
+  const r = fireStar(s);
+  const msg = { ok: 'ยิงลูกส่องสว่างแล้ว — สว่างราว 45 วินาที ศัตรูในวงสว่างถูกเห็นไกลขึ้น แต่เรือเราก็ถูกเห็นจากแสงปืน', none: 'ไม่มีเป้าหรือจุดที่เห็นศัตรูล่าสุดให้ส่อง', range: 'เป้าไกลเกินระยะปืน', day: 'กลางวันไม่ต้องใช้ลูกส่องสว่าง', out: 'ลูกส่องสว่างหมด', wait: 'กำลังบรรจุ', no: 'เรือลำนี้ไม่มีลูกส่องสว่าง' }[r];
+  if (msg) toast(msg);
+};
+$('bLight').onclick = () => {
+  const s = sel(); if (!s || !s.alive) return;
+  s.lightOn = !s.lightOn;
+  toast(s.lightOn ? 'เปิดไฟฉาย: ส่องเป้าในระยะ 9 กม. แต่ศัตรูเห็นเราไกลขึ้นมาก' : 'ปิดไฟฉาย');
+};
+document.querySelectorAll('#am button').forEach(b => b.onclick = () => {
+  const s = sel(); if (!s || !s.alive) return;
+  if (b.dataset.a === 'smoke') { if (startSmoke(s)) toast('ปล่อยม่านควัน: บังสายตาข้าศึก แต่บังเรดาร์ไม่ได้'); return; }
+  if (b.dataset.a === 'auto') { s.ammoAuto = true; s.ammoT = 0; toast('เลือกชนิดกระสุนให้อัตโนมัติตามเป้า'); }
+  else { s.ammoAuto = false; s.ammoType = b.dataset.a; toast(b.dataset.a === 'AP' ? 'AP: เจาะเกราะหนา เหมาะกับเรือใหญ่ (มีผลหลังยิงกระสุนที่บรรจุอยู่หมด)' : 'HE: ก่อไฟ เหมาะกับเรือเล็กและเรือเกราะบาง (มีผลหลังยิงกระสุนที่บรรจุอยู่หมด)'); }
+});
+document.querySelectorAll('#ctlSpec [data-cam]').forEach(b => b.onclick = () => { camMode = b.dataset.cam; updateCamUI(); });
+document.querySelectorAll('.pgsw button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.pgsw button').forEach(x => x.classList.toggle('on', x === b));
+  $('panel').classList.toggle('fleetpg', b.dataset.p === 'fleet');
+  $('panel').classList.toggle('syspg', b.dataset.p === 'sys');
+  $('panel').classList.toggle('airpg', b.dataset.p === 'air');
+});
+document.querySelectorAll('#ctlFleet [data-f]').forEach(b => b.onclick = () => {
+  const f = b.dataset.f; let L = null;
+  if (f === 'free') { setFree(); toast('ทุกลำคุมเอง'); return; }
+  L = FORMS.includes(f) ? setFormation(f) : setStance(f);
+  if (L) toast(`${STANCE_NAME[f]} · ผู้นำคือ ${L.T.code}${FORMS.includes(f) ? ' (สั่งเรือผู้นำ ลำอื่นตามเอง)' : ' (ลำอื่น AI คุม)'}`);
+});
+$('bFocus').onclick = () => {
+  const s = sel();
+  if (!s || !s.tgt || !s.tgt.alive) { toast('เลือกเรือและเป้าหมายก่อน'); return; }
+  allies().forEach(a => setTarget(a, s.tgt)); toast(`ทั้งกองยิง ${s.tgt.T.code} ศัตรู`);
+};
+$('bPlaneAll').onclick = () => {
+  let n = 0; allies().forEach(a => { if (a.plane && a.plane.st === 'hangar') { launchPlane(a); n++; } });
+  toast(n ? `ปล่อยเครื่องบิน ${n} ลำ` : 'ไม่มีเครื่องบินให้ปล่อย');
+};
+$('bTorpAll').onclick = () => {
+  const s = sel(); let n = 0, far = 0;
+  for (const a of allies()) {
+    if (!a.T.torp) continue;
+    if (!a.tgt && s && s.tgt && s.tgt.alive) setTarget(a, s.tgt);
+    const r = fireTorp(a); if (r === 'ok') n++; else if (r === 'range' || r === 'arc') far++;
+  }
+  toast(n ? `ยิงตอร์ปิโดพร้อมกัน ${n} ลำ` : (far ? 'ยังยิงไม่ได้: เป้าไกลเกินระยะ หรือยังไม่ได้หันข้างเข้าหาเป้า' : 'ไม่มีลำไหนพร้อมยิงตอร์ปิโด'));
+};
+document.querySelectorAll('#dc button').forEach(b => b.onclick = () => { const s = sel(); if (s && s.alive) s.dc.mode = b.dataset.m; });
+$('bLaunch').onclick = () => { const s = sel(); if (s && s.alive) launchPlane(s); };
+$('bOrbit').onclick = () => {
+  const s = sel(); if (!s || !s.plane) return;
+  s.plane.orbit = s.plane.orbit === 'near' ? 'far' : 'near';
+  toast(s.plane.orbit === 'near' ? 'บินใกล้: รายงานแม่นขึ้น แต่เสี่ยงโดนยิงตก' : 'บินไกล: ปลอดภัยกว่า แต่รายงานคลาดเคลื่อนขึ้น');
+};
+$('bAdj').onclick = () => {
+  const s = sel(); if (!s || !s.plane) return; s.autoAdj = !s.autoAdj;
+  toast(s.autoAdj ? 'ปรับอัตโนมัติ: เปิด (ทำงานเมื่อเครื่องบินเฝ้าเป้าอยู่)' : 'ปรับอัตโนมัติ: ปิด');
+};
+$('fold').onclick = () => { const p = $('panel'); p.classList.toggle('min'); $('fold').textContent = p.classList.contains('min') ? '▴' : '▾'; };
+
+/* ───────── เริ่มระบบ ───────── */
+function resize() {
+  const r = $('stage').getBoundingClientRect();
+  dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  W = Math.max(1, Math.round(r.width)); H = Math.max(1, Math.round(r.height));
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+}
+if (window.ResizeObserver) new ResizeObserver(resize).observe($('stage')); else window.addEventListener('resize', resize);
+window.addEventListener('orientationchange', () => setTimeout(resize, 200));
+if (window.matchMedia) window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', readColors);
+
+let lastNow = performance.now(), frameNo = 0;
+function withRenderState(fn) {
+  const a = acc;                                   // เวลาจำลองที่ค้าง (0..DT วินาที)
+  const saved = [];
+  for (const s of ships) {
+    saved.push(s.x, s.y);
+    if (s.alive) { s.x += Math.cos(s.hdg) * s.spd * a; s.y += Math.sin(s.hdg) * s.spd * a; }
+  }
+  for (const q of torps) { saved.push(q.x, q.y); q.x += q.vx * a; q.y += q.vy * a; }
+  const t = simT; simT += a;                       // กระสุน/เอฟเฟกต์ใช้ simT จึงลื่นตามไปด้วย
+  try { fn(); }
+  finally {
+    simT = t; let k = 0;
+    for (const s of ships) { s.x = saved[k++]; s.y = saved[k++]; }
+    for (const q of torps) { q.x = saved[k++]; q.y = saved[k++]; }
+  }
+}
+function frame(now) {
+  const rdt = Math.min(.1, (now - lastNow) / 1000); lastNow = now;
+  if (++frameNo % 90 === 0) readColors();
+  acc += rdt * ts;
+  let n = 0; while (acc >= DT && n < 80) { step(DT); acc -= DT; n++; }
+  if (n >= 80) acc = 0;
+  withRenderState(() => { camUpdate(rdt); draw(); });
+  if (frameNo % 6 === 0) updateUI();
+  requestAnimationFrame(frame);
+}
+readColors(); resize(); newGame(); setTsUI(); updateUI(); showOverlay('intro');
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
